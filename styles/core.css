@@ -463,6 +463,7 @@
       background: transparent;
       border: none;
       box-shadow: none;
+      transition: padding-top 0.32s cubic-bezier(0.22, 1, 0.36, 1), padding-bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .tombstone-section::before {
@@ -551,6 +552,22 @@
       opacity: 0.55;
     }
 
+    .tombstone-section > .collapsible-body {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .tombstone-section > .collapsible-body.is-collapse-transitioning {
+      overflow: hidden !important;
+      will-change: height, opacity, transform;
+      transition:
+        height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        margin-top 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        margin-bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.24s ease,
+        transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     .tombstone-section.is-collapsed .collapsible-body {
       max-height: 0 !important;
       opacity: 0 !important;
@@ -560,6 +577,13 @@
       pointer-events: none !important;
       visibility: hidden;
       content-visibility: hidden;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tombstone-section,
+      .tombstone-section > .collapsible-body.is-collapse-transitioning {
+        transition: none !important;
+      }
     }
 
     .is-collapsed .collapsible-body *,

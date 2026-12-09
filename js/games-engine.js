@@ -117,6 +117,11 @@ function syncMemoramaTurnWindowTheme(game) {
 export function destroyActiveMiniGame() {
   if (activeMiniGame) {
     activeMiniGame.destroyed = true;
+    if (typeof activeMiniGame.destroy === "function") {
+      try {
+        activeMiniGame.destroy();
+      } catch (_) {}
+    }
     if (activeMiniGame.rafId) {
       cancelAnimationFrame(activeMiniGame.rafId);
       activeMiniGame.rafId = null;
@@ -170,6 +175,7 @@ export function launchMiniGameFromBlog(gameType, mode) {
     if (typeof window.pushModalState === "function") window.pushModalState("blog");
   }
   if (modalBox) {
+    modalBox.classList.remove("is-game-blog-modal", "is-game-admin-editing");
     modalBox.classList.add("is-minigame-active");
     modalBox.scrollTop = 0;
   }
@@ -181,6 +187,26 @@ export function launchMiniGameFromBlog(gameType, mode) {
   } else if (gameType === "sixbysix") {
     window.currentGameBlogKey = "sixbysix";
     startSixBySixRuntime(mode);
+  } else if (gameType === "wordhunt") {
+    window.currentGameBlogKey = "wordhunt";
+    import("./word-hunt-game.js").then((mod) => {
+      if (!window.__isMiniGameScreenOpen || window.currentGameBlogKey !== "wordhunt") return;
+      if (mod && typeof mod.startWordHuntRuntime === "function") {
+        mod.startWordHuntRuntime({
+          mode,
+          setActiveMiniGame,
+          destroyActiveMiniGame,
+          btnStyleAttr,
+          normHex,
+          escapeTxt,
+          exitMiniGameVolver,
+          buildResultCardCrestHTML
+        });
+      }
+    }).catch((err) => {
+      console.error("Error cargando juego 10x10:", err);
+      window.__isMiniGameScreenOpen = false;
+    });
   }
 }
 
@@ -709,6 +735,35 @@ function buildResultCardCrestHTML() {
   `;
 }
 
+function getRecordsLoaderPromise() {
+  if (typeof window.ensureGameRecordsLoaded === "function") {
+    return window.ensureGameRecordsLoaded();
+  }
+  return import("./game-records.js").catch(() => null);
+}
+
+function triggerResultCardRecordFlow({ modeId, primaryScore, timeMs, displayScore, cardEl, mountEl }) {
+  if (!mountEl) return;
+  getRecordsLoaderPromise().then((recMod) => {
+    if (!recMod || !mountEl.isConnected) return;
+    if (typeof recMod.handleGameResultRecordFlow === "function") {
+      recMod.handleGameResultRecordFlow({
+        modeId,
+        primaryScore,
+        timeMs,
+        displayScore,
+        mountEl,
+        onNewRecordSaved: () => {
+          if (cardEl && cardEl.isConnected) {
+            cardEl.classList.remove("is-neutral", "is-defeat");
+            cardEl.classList.add("is-victory", "is-record-broken");
+          }
+        }
+      });
+    }
+  });
+}
+
 function finishMemoramaMatch(game, elapsedMs) {
   const mode = game.mode;
   const userPairs = game.userPairs;
@@ -722,10 +777,6 @@ function finishMemoramaMatch(game, elapsedMs) {
   if (!modalBody) return;
 
   const mem = window.gamesData.memorama;
-  const soloStyle = btnStyleAttr(normHex(mem.soloBtnColor || "#5a74bf"));
-  const vsPcStyle = btnStyleAttr(normHex(mem.vsPcBtnColor || "#364d8f"));
-  const vsPcEasyStyle = btnStyleAttr(normHex(mem.vsPcEasyBtnColor || "#4b67b3"));
-  const vsPcHardStyle = btnStyleAttr(normHex(mem.vsPcHardBtnColor || "#2b3e78"));
   const retryStyle = btnStyleAttr(normHex(mem.retryBtnColor || "#4a63ab"));
   const backStyle = btnStyleAttr(normHex(mem.backBtnColor || "#1f2b4d"));
 
@@ -740,22 +791,26 @@ function finishMemoramaMatch(game, elapsedMs) {
           ${buildVictoryBatsCorridorHTML("top", crestHTML)}
           <span class="minigame-result-kicker">Memorama · Solo</span>
           <h2 class="minigame-result-title is-time-score">${escapeTxt(timeStr)}</h2>
+          <div class="minigame-record-mount" data-game-record-slot></div>
           ${buildVictoryBatsCorridorHTML("mid", dividerHTML)}
           <div class="minigame-result-buttons">
-            <div class="minigame-result-primary-row">
-              <button type="button" class="game-custom-btn" style="${retryStyle}" onclick="launchMiniGameFromBlog('memorama', 'solo')">Reintentar</button>
-              <button type="button" class="game-custom-btn" style="${vsPcStyle}" onclick="toggleMemoramaVsPcDifficultyRow('soloResultVsPcDiffRow')">Vs PC</button>
+            <div class="minigame-result-circle-actions">
+              <button type="button" class="game-custom-btn is-volver-btn is-circle-action-btn" style="${backStyle}" onclick="exitMiniGameVolver()" title="Volver" aria-label="Volver"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+              <button type="button" class="game-custom-btn is-circle-action-btn" style="${retryStyle}" onclick="launchMiniGameFromBlog('memorama', 'solo')" title="Reintentar" aria-label="Reintentar"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
             </div>
-            <div id="soloResultVsPcDiffRow" class="game-blog-vspc-subrow" style="display:none;">
-              <button type="button" class="game-custom-btn is-submode-btn" style="${vsPcEasyStyle}" onclick="launchMiniGameFromBlog('memorama', 'vspc-easy')">Fácil</button>
-              <button type="button" class="game-custom-btn is-submode-btn" style="${vsPcHardStyle}" onclick="launchMiniGameFromBlog('memorama', 'vspc-hard')">Difícil</button>
-            </div>
-            <button type="button" class="game-custom-btn is-volver-btn is-full-row-btn" style="${backStyle}" onclick="exitMiniGameVolver()">Volver</button>
           </div>
           ${buildVictoryBatsCorridorHTML("bottom")}
         </div>
       </div>
     `;
+    triggerResultCardRecordFlow({
+      modeId: "memorama_solo",
+      primaryScore: 10,
+      timeMs: Math.max(2000, Math.round(elapsedMs)),
+      displayScore: timeStr,
+      cardEl: modalBody.querySelector(".minigame-result-card"),
+      mountEl: modalBody.querySelector("[data-game-record-slot]")
+    });
   } else {
     let outcomeTitle = "Empate";
     let cardTone = "is-neutral";
@@ -769,9 +824,6 @@ function finishMemoramaMatch(game, elapsedMs) {
     }
 
     const currentDiffLabel = mode === "vspc-easy" ? "Fácil" : "Difícil";
-    const otherVsMode = mode === "vspc-easy" ? "vspc-hard" : "vspc-easy";
-    const otherVsLabel = mode === "vspc-easy" ? "Difícil" : "Fácil";
-    const otherVsStyle = mode === "vspc-easy" ? vsPcHardStyle : vsPcEasyStyle;
     const topSlotHTML = didUserWin ? buildVictoryBatsCorridorHTML("top", crestHTML) : crestHTML;
     const midSlotHTML = didUserWin ? buildVictoryBatsCorridorHTML("mid", dividerHTML) : dividerHTML;
     const bottomSlotHTML = didUserWin ? buildVictoryBatsCorridorHTML("bottom") : "";
@@ -793,21 +845,28 @@ function finishMemoramaMatch(game, elapsedMs) {
               <span class="minigame-duel-score">${pcPairs}</span>
             </div>
           </div>
+          <div class="minigame-record-mount" data-game-record-slot></div>
           ${midSlotHTML}
           <div class="minigame-result-buttons">
-            <div class="minigame-result-primary-row">
-              <button type="button" class="game-custom-btn" style="${retryStyle}" onclick="launchMiniGameFromBlog('memorama', '${mode}')">Reintentar</button>
-              <button type="button" class="game-custom-btn" style="${otherVsStyle}" onclick="launchMiniGameFromBlog('memorama', '${otherVsMode}')">Vs PC ${otherVsLabel}</button>
-            </div>
-            <div class="minigame-result-primary-row">
-              <button type="button" class="game-custom-btn" style="${soloStyle}" onclick="launchMiniGameFromBlog('memorama', 'solo')">Solo</button>
-              <button type="button" class="game-custom-btn is-volver-btn" style="${backStyle}" onclick="exitMiniGameVolver()">Volver</button>
+            <div class="minigame-result-circle-actions">
+              <button type="button" class="game-custom-btn is-volver-btn is-circle-action-btn" style="${backStyle}" onclick="exitMiniGameVolver()" title="Volver" aria-label="Volver"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+              <button type="button" class="game-custom-btn is-circle-action-btn" style="${retryStyle}" onclick="launchMiniGameFromBlog('memorama', '${mode}')" title="Reintentar" aria-label="Reintentar"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
             </div>
           </div>
           ${bottomSlotHTML}
         </div>
       </div>
     `;
+    const vsModeId = mode === "vspc-easy" ? "memorama_vspc_easy" : "memorama_vspc_hard";
+    const safeTimeMs = Math.max(2000, Math.round(elapsedMs));
+    triggerResultCardRecordFlow({
+      modeId: vsModeId,
+      primaryScore: didUserWin ? userPairs : 0,
+      timeMs: safeTimeMs,
+      displayScore: `${userPairs}–${pcPairs} · ${formatMemoramaTime(safeTimeMs)}`,
+      cardEl: modalBody.querySelector(".minigame-result-card"),
+      mountEl: modalBody.querySelector("[data-game-record-slot]")
+    });
   }
 }
 
@@ -943,7 +1002,7 @@ function startSixBySixRuntime(mode) {
       if (gridDoneEl) gridDoneEl.classList.add("is-board-complete");
       game.finishTimer = setTimeout(() => {
         if (!activeMiniGame || activeMiniGame !== game || game.destroyed) return;
-        finishSixBySixMatch(game, false);
+        finishSixBySixMatch(game, false, game.durationMs);
       }, 850);
       return;
     }
@@ -1019,13 +1078,14 @@ export function finishSixBySixHardManual() {
   const game = activeMiniGame;
   if (!game || game.destroyed || game.finishing || game.type !== "sixbysix") return;
   game.finishing = true;
+  const elapsedMs = Math.max(0, Math.min(game.durationMs, performance.now() - game.startTime));
   if (game.rafId) {
     cancelAnimationFrame(game.rafId);
     game.rafId = null;
   }
   game.finishTimer = setTimeout(() => {
     if (!activeMiniGame || activeMiniGame !== game || game.destroyed) return;
-    finishSixBySixMatch(game, false);
+    finishSixBySixMatch(game, false, elapsedMs);
   }, 420);
 }
 
@@ -1040,8 +1100,6 @@ function finishSixBySixMatch(game, completedAll, elapsedMs = 0) {
   if (!modalBody) return;
 
   const six = window.gamesData.sixBySix;
-  const easyStyle = btnStyleAttr(normHex(six.easyBtnColor || "#5a74bf"));
-  const hardStyle = btnStyleAttr(normHex(six.hardBtnColor || "#364d8f"));
   const retryStyle = btnStyleAttr(normHex(six.retryBtnColor || "#4a63ab"));
   const backStyle = btnStyleAttr(normHex(six.backBtnColor || "#1f2b4d"));
 
@@ -1071,18 +1129,28 @@ function finishSixBySixMatch(game, completedAll, elapsedMs = 0) {
         <div class="minigame-result-card ${cardTone}">
           ${topSlotHTML}
           ${titleHTML}
+          <div class="minigame-record-mount" data-game-record-slot></div>
           ${midSlotHTML}
           <div class="minigame-result-buttons">
-            <div class="minigame-result-primary-row">
-              <button type="button" class="game-custom-btn" style="${retryStyle}" onclick="launchMiniGameFromBlog('sixbysix', 'easy')">Reintentar</button>
-              <button type="button" class="game-custom-btn" style="${hardStyle}" onclick="launchMiniGameFromBlog('sixbysix', 'hard')">Difícil</button>
+            <div class="minigame-result-circle-actions">
+              <button type="button" class="game-custom-btn is-volver-btn is-circle-action-btn" style="${backStyle}" onclick="exitMiniGameVolver()" title="Volver" aria-label="Volver"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+              <button type="button" class="game-custom-btn is-circle-action-btn" style="${retryStyle}" onclick="launchMiniGameFromBlog('sixbysix', 'easy')" title="Reintentar" aria-label="Reintentar"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
             </div>
-            <button type="button" class="game-custom-btn is-volver-btn is-full-row-btn" style="${backStyle}" onclick="exitMiniGameVolver()">Volver</button>
           </div>
           ${bottomSlotHTML}
         </div>
       </div>
     `;
+    const recordTimeMs = isWin ? Math.max(3000, Math.min(40000, Math.round(elapsedMs))) : 40000;
+    const displayScore = isWin ? `36 · ${timeStr}` : `${reachedNum}/36`;
+    triggerResultCardRecordFlow({
+      modeId: "sixbysix_easy",
+      primaryScore: reachedNum,
+      timeMs: recordTimeMs,
+      displayScore,
+      cardEl: modalBody.querySelector(".minigame-result-card"),
+      mountEl: modalBody.querySelector("[data-game-record-slot]")
+    });
   } else {
     modalBody.innerHTML = `
       <div class="minigame-result-stage">
@@ -1091,11 +1159,10 @@ function finishSixBySixMatch(game, completedAll, elapsedMs = 0) {
           <h2 class="minigame-result-title is-question-title">¿Hasta qué número llegaste?</h2>
           <div class="minigame-card-divider" aria-hidden="true"><span>✠</span></div>
           <div class="minigame-result-buttons">
-            <div class="minigame-result-primary-row">
-              <button type="button" class="game-custom-btn" style="${retryStyle}" onclick="launchMiniGameFromBlog('sixbysix', 'hard')">Reintentar</button>
-              <button type="button" class="game-custom-btn" style="${easyStyle}" onclick="launchMiniGameFromBlog('sixbysix', 'easy')">Fácil</button>
+            <div class="minigame-result-circle-actions">
+              <button type="button" class="game-custom-btn is-volver-btn is-circle-action-btn" style="${backStyle}" onclick="exitMiniGameVolver()" title="Volver" aria-label="Volver"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+              <button type="button" class="game-custom-btn is-circle-action-btn" style="${retryStyle}" onclick="launchMiniGameFromBlog('sixbysix', 'hard')" title="Reintentar" aria-label="Reintentar"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
             </div>
-            <button type="button" class="game-custom-btn is-volver-btn is-full-row-btn" style="${backStyle}" onclick="exitMiniGameVolver()">Volver</button>
           </div>
         </div>
       </div>

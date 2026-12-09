@@ -71,6 +71,10 @@ let isLiveSectionVisible = false;
 let liveSectionDescription = "Emisiones y transmisiones en directo";
 let currentLivePage = 0;
 
+let isMusicSectionVisible = true;
+let isContactSectionVisible = true;
+let isGallerySectionVisible = true;
+let isBlogSectionVisible = true;
 let isGamesSectionVisible = true;
 let isBuzonSectionVisible = true;
 let hiddenCommentIds = [];
@@ -88,8 +92,12 @@ Object.defineProperties(window, {
   cartConfig: { configurable: true, get: () => cartConfig, set: (v) => { cartConfig = v; } },
   isLiveSectionVisible: { configurable: true, get: () => isLiveSectionVisible, set: (v) => { isLiveSectionVisible = Boolean(v); } },
   liveSectionDescription: { configurable: true, get: () => liveSectionDescription, set: (v) => { liveSectionDescription = String(v ?? ""); } },
+  isMusicSectionVisible: { configurable: true, get: () => isMusicSectionVisible, set: (v) => { isMusicSectionVisible = Boolean(v); } },
+  isContactSectionVisible: { configurable: true, get: () => isContactSectionVisible, set: (v) => { isContactSectionVisible = Boolean(v); } },
   isMerchSectionVisible: { configurable: true, get: () => isMerchSectionVisible, set: (v) => { isMerchSectionVisible = Boolean(v); } },
   merchSectionDescription: { configurable: true, get: () => merchSectionDescription, set: (v) => { merchSectionDescription = String(v ?? ""); } },
+  isGallerySectionVisible: { configurable: true, get: () => isGallerySectionVisible, set: (v) => { isGallerySectionVisible = Boolean(v); } },
+  isBlogSectionVisible: { configurable: true, get: () => isBlogSectionVisible, set: (v) => { isBlogSectionVisible = Boolean(v); } },
   isGamesSectionVisible: { configurable: true, get: () => isGamesSectionVisible, set: (v) => { isGamesSectionVisible = Boolean(v); } },
   isBuzonSectionVisible: { configurable: true, get: () => isBuzonSectionVisible, set: (v) => { isBuzonSectionVisible = Boolean(v); } },
   hiddenCommentIds: { configurable: true, get: () => hiddenCommentIds, set: (v) => { hiddenCommentIds = Array.isArray(v) ? v : []; } },
@@ -189,6 +197,22 @@ initMobileAppDeepLinks();
       if (storedGamesVis !== null) {
         isGamesSectionVisible = (storedGamesVis === 'true');
       }
+      const storedMusicVis = localStorage.getItem('blutu_music_visible');
+      if (storedMusicVis !== null) {
+        isMusicSectionVisible = (storedMusicVis === 'true');
+      }
+      const storedContactVis = localStorage.getItem('blutu_contact_visible');
+      if (storedContactVis !== null) {
+        isContactSectionVisible = (storedContactVis === 'true');
+      }
+      const storedGalleryVis = localStorage.getItem('blutu_gallery_visible');
+      if (storedGalleryVis !== null) {
+        isGallerySectionVisible = (storedGalleryVis === 'true');
+      }
+      const storedBlogVis = localStorage.getItem('blutu_blog_visible');
+      if (storedBlogVis !== null) {
+        isBlogSectionVisible = (storedBlogVis === 'true');
+      }
       const storedGamesLocal = localStorage.getItem('blutu_games_data');
       if (storedGamesLocal) {
         gamesData = normalizeGamesData(JSON.parse(storedGamesLocal));
@@ -228,10 +252,20 @@ initMobileAppDeepLinks();
         if (buzonOrMuro) {
           if (typeof buzonOrMuro.isVisible === 'boolean') isBuzonSectionVisible = buzonOrMuro.isVisible;
           if (typeof buzonOrMuro.gamesVisible === 'boolean') isGamesSectionVisible = buzonOrMuro.gamesVisible;
+          if (typeof buzonOrMuro.musicVisible === 'boolean') isMusicSectionVisible = buzonOrMuro.musicVisible;
+          if (typeof buzonOrMuro.contactVisible === 'boolean') isContactSectionVisible = buzonOrMuro.contactVisible;
+          if (typeof buzonOrMuro.galleryVisible === 'boolean') isGallerySectionVisible = buzonOrMuro.galleryVisible;
+          if (typeof buzonOrMuro.blogVisible === 'boolean') isBlogSectionVisible = buzonOrMuro.blogVisible;
           if (Array.isArray(buzonOrMuro.hiddenCommentIds)) hiddenCommentIds = buzonOrMuro.hiddenCommentIds;
           if (buzonOrMuro.gamesData && typeof buzonOrMuro.gamesData === 'object') {
             gamesData = normalizeGamesData(buzonOrMuro.gamesData);
           }
+        }
+        if (parsed.sectionVisibility && typeof parsed.sectionVisibility === 'object') {
+          if (typeof parsed.sectionVisibility.music === 'boolean') isMusicSectionVisible = parsed.sectionVisibility.music;
+          if (typeof parsed.sectionVisibility.contact === 'boolean') isContactSectionVisible = parsed.sectionVisibility.contact;
+          if (typeof parsed.sectionVisibility.gallery === 'boolean') isGallerySectionVisible = parsed.sectionVisibility.gallery;
+          if (typeof parsed.sectionVisibility.blog === 'boolean') isBlogSectionVisible = parsed.sectionVisibility.blog;
         }
       }
 
@@ -320,6 +354,26 @@ function ensureGamesEngineLoaded() {
     });
   }
   return gamesEngineModulePromise;
+}
+
+let gameRecordsModulePromise = null;
+let gameRecordsModuleRef = null;
+
+function ensureGameRecordsLoaded() {
+  if (gameRecordsModuleRef) {
+    return Promise.resolve(gameRecordsModuleRef);
+  }
+  if (!gameRecordsModulePromise) {
+    gameRecordsModulePromise = import("./game-records.js").then((mod) => {
+      gameRecordsModuleRef = mod;
+      return mod;
+    }).catch((err) => {
+      gameRecordsModulePromise = null;
+      console.error("Error cargando sistema de récords:", err);
+      return null;
+    });
+  }
+  return gameRecordsModulePromise;
 }
 
 function destroyActiveMiniGame() {
@@ -979,6 +1033,174 @@ try {
       }
     });
 
+    function getGameBlogModeButtonSpecs(gameKey) {
+      if (gameKey === 'memorama') {
+        return [
+          {
+            modeToken: 'memorama_solo',
+            cfgSection: 'memorama',
+            label: 'Solo',
+            btnId: 'memoramaSoloLaunchBtn',
+            colorProp: 'soloBtnColor',
+            defaultHex: '#5a74bf',
+            launchArgs: "'memorama', 'solo'",
+            recordMode: 'memorama_solo'
+          },
+          {
+            modeToken: 'memorama_vspc',
+            cfgSection: 'memorama',
+            label: 'Vs PC',
+            btnId: 'memoramaVsPcLaunchBtn',
+            colorProp: 'vsPcBtnColor',
+            defaultHex: '#364d8f',
+            isVsPcParent: true
+          }
+        ];
+      }
+      if (gameKey === 'wordhunt') {
+        return [
+          {
+            modeToken: 'wordhunt_repeated',
+            cfgSection: 'wordHunt',
+            label: 'Mismas letras',
+            btnId: 'wordHuntRepeatedLaunchBtn',
+            colorProp: 'repeatedBtnColor',
+            fallbackProp: 'playBtnColor',
+            defaultHex: '#5a74bf',
+            launchArgs: "'wordhunt', 'repeated'",
+            recordMode: 'wordhunt_repeated'
+          },
+          {
+            modeToken: 'wordhunt_decoys',
+            cfgSection: 'wordHunt',
+            label: '5 palabras',
+            btnId: 'wordHuntDecoysLaunchBtn',
+            colorProp: 'decoysBtnColor',
+            defaultHex: '#364d8f',
+            launchArgs: "'wordhunt', 'decoys'",
+            recordMode: 'wordhunt_decoys'
+          }
+        ];
+      }
+      if (gameKey === 'sixbysix') {
+        return [
+          {
+            modeToken: 'sixbysix_easy',
+            cfgSection: 'sixBySix',
+            label: 'Fácil',
+            btnId: 'sixEasyLaunchBtn',
+            colorProp: 'easyBtnColor',
+            defaultHex: '#5a74bf',
+            launchArgs: "'sixbysix', 'easy'",
+            recordMode: 'sixbysix_easy'
+          },
+          {
+            modeToken: 'sixbysix_hard',
+            cfgSection: 'sixBySix',
+            label: 'Difícil',
+            btnId: 'sixHardLaunchBtn',
+            colorProp: 'hardBtnColor',
+            defaultHex: '#364d8f',
+            launchArgs: "'sixbysix', 'hard'"
+          }
+        ];
+      }
+      return [];
+    }
+
+    function extractPlacedGameBtnModes(rawContent) {
+      const set = new Set();
+      const str = String(rawContent || '');
+      const re = /\[gamebtn:\s*([a-z0-9_]+)\]/gi;
+      let m;
+      while ((m = re.exec(str)) !== null) {
+        if (m[1]) set.add(m[1].toLowerCase());
+      }
+      return set;
+    }
+
+    function resolveGameModeButtonColorHex(spec) {
+      const sectionObj = (gamesData && gamesData[spec.cfgSection]) || {};
+      const raw = sectionObj[spec.colorProp] || (spec.fallbackProp ? sectionObj[spec.fallbackProp] : '') || spec.defaultHex;
+      return normalizeCssColorToHex(raw) || spec.defaultHex;
+    }
+
+    function buildMemoramaVsPcDiffRowHTML(previewOnly = false) {
+      const mem = (gamesData && gamesData.memorama) || {};
+      const vsPcEasyHex = normalizeCssColorToHex(mem.vsPcEasyBtnColor || '#4b67b3') || '#4b67b3';
+      const vsPcHardHex = normalizeCssColorToHex(mem.vsPcHardBtnColor || '#2b3e78') || '#2b3e78';
+      return `
+        <div id="blogVsPcDiffRow" class="game-blog-vspc-subrow" style="display:none;">
+          <div class="game-mode-btn-slot">
+            <button type="button" ${previewOnly ? 'disabled tabindex="-1"' : 'id="memoramaVsPcEasyLaunchBtn"'} class="game-custom-btn is-submode-btn" style="${computeGameButtonStyleAttr(vsPcEasyHex)}" ${previewOnly ? '' : `onclick="launchMiniGameFromBlog('memorama', 'vspc-easy')"`}>Fácil</button>
+            ${previewOnly ? '' : `<div class="game-mode-record-slot" data-record-mode="memorama_vspc_easy" aria-live="polite"></div>`}
+          </div>
+          <div class="game-mode-btn-slot">
+            <button type="button" ${previewOnly ? 'disabled tabindex="-1"' : 'id="memoramaVsPcHardLaunchBtn"'} class="game-custom-btn is-submode-btn" style="${computeGameButtonStyleAttr(vsPcHardHex)}" ${previewOnly ? '' : `onclick="launchMiniGameFromBlog('memorama', 'vspc-hard')"`}>Difícil</button>
+            ${previewOnly ? '' : `<div class="game-mode-record-slot" data-record-mode="memorama_vspc_hard" aria-live="polite"></div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function buildGameModeSingleButtonSlotHTML(gameKey, spec, options = {}) {
+      const previewOnly = Boolean(options && options.previewOnly);
+      const hex = resolveGameModeButtonColorHex(spec);
+      const idAttr = previewOnly ? `data-game-live-color-btn="${escapeHtmlAttr(spec.btnId)}"` : `id="${escapeHtmlAttr(spec.btnId)}"`;
+      const actionAttrs = previewOnly
+        ? 'disabled tabindex="-1"'
+        : spec.isVsPcParent
+          ? `onclick="toggleMemoramaVsPcDifficultyRow('blogVsPcDiffRow')"`
+          : `onclick="launchMiniGameFromBlog(${spec.launchArgs})"`;
+
+      const recordSlotHTML = (!previewOnly && spec.recordMode)
+        ? `<div class="game-mode-record-slot" data-record-mode="${escapeHtmlAttr(spec.recordMode)}" aria-live="polite"></div>`
+        : '';
+
+      return `
+        <div class="game-mode-btn-slot">
+          <button type="button" ${idAttr} class="game-custom-btn" style="${computeGameButtonStyleAttr(hex)}" ${actionAttrs}>${escapeHtmlText(spec.label)}</button>
+          ${recordSlotHTML}
+        </div>
+      `;
+    }
+
+    function buildEditableInlineGameBtnHTML(gameKey, modeToken) {
+      const specs = getGameBlogModeButtonSpecs(gameKey);
+      const spec = specs.find(s => s.modeToken === String(modeToken || '').toLowerCase());
+      if (!spec) return '';
+      return `<div class="blutu-editable-gamebtn" contenteditable="false" data-game-btn-mode="${escapeHtmlAttr(spec.modeToken)}">
+        <div class="figure-floating-actions" contenteditable="false">
+          <span class="editable-gamebtn-tag">🎮 ${escapeHtmlText(spec.label)}</span>
+          <button type="button" onmousedown="event.preventDefault()" onclick="moveInlineFigureBlock(this, -1)" title="Mover arriba">⬆️</button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="moveInlineFigureBlock(this, 1)" title="Mover abajo">⬇️</button>
+          <button type="button" class="is-remove" onmousedown="event.preventDefault()" onclick="removeInlineGameBtnBlock(this)" title="Quitar del texto (volver abajo)">🗑️</button>
+        </div>
+        <div class="blutu-editable-gamebtn-preview">
+          ${buildGameModeSingleButtonSlotHTML(gameKey, spec, { previewOnly: true })}
+        </div>
+      </div>`;
+    }
+
+    function renderVisitorInlineGameBtnHTML(gameKey, modeToken) {
+      const specs = getGameBlogModeButtonSpecs(gameKey);
+      const spec = specs.find(s => s.modeToken === String(modeToken || '').toLowerCase());
+      if (!spec) return '';
+      const buttonSlotHTML = buildGameModeSingleButtonSlotHTML(gameKey, spec, { previewOnly: false });
+      const diffRowHTML = spec.isVsPcParent ? buildMemoramaVsPcDiffRowHTML(false) : '';
+      return `<div class="game-inline-mode-slot${spec.isVsPcParent ? ' is-vspc-inline-slot' : ''}" contenteditable="false">${buttonSlotHTML}${diffRowHTML}</div>`;
+    }
+
+    function renderToolbarGameModeButtonsHTML(gameKey, rawContent) {
+      const specs = getGameBlogModeButtonSpecs(gameKey);
+      if (!specs.length) return '';
+      const placedModes = extractPlacedGameBtnModes(rawContent);
+      return specs.map(spec => {
+        const isPlaced = placedModes.has(spec.modeToken);
+        return `<button type="button" class="wysiwyg-tool-btn is-game-mode-insert${isPlaced ? ' is-placed' : ''}" onmousedown="event.preventDefault()" onclick="insertInlineGameBtnBlock('${escapeHtmlAttr(spec.modeToken)}')" title="${isPlaced ? 'Ya está en el texto (clic para moverlo a donde está el cursor)' : 'Insertar botón de este modo donde está el cursor'}">${isPlaced ? '✓ ' : '+ '}🎮 ${escapeHtmlText(spec.label)}</button>`;
+      }).join('');
+    }
+
     function buildEditableInlineFigureHTML(url, caption, auraColor) {
       const safeUrl = escapeHtmlAttr(url || '');
       const safeAura = escapeHtmlAttr(auraColor || '');
@@ -995,7 +1217,7 @@ try {
       </figure>`;
     }
 
-    function renderBlogArticleBodyHTML(rawContent, editableMode = false) {
+    function renderBlogArticleBodyHTML(rawContent, editableMode = false, options = {}) {
       function parseImgToken(rawMatch) {
         const inner = rawMatch.replace(/^\[img:\s*/i, '').replace(/\]$/, '').trim();
         const parts = inner.split('|');
@@ -1019,6 +1241,8 @@ try {
         return editableMode ? '<p><br></p>' : '';
       }
 
+      const activeGameKey = (options && options.gameKey) ? String(options.gameKey) : '';
+      const seenGameBtnModes = new Set();
       const blocks = [];
       let lastEndedWithFigure = false;
       const paragraphs = contentStr.split('\n\n');
@@ -1027,8 +1251,8 @@ try {
         const trimmedPara = p.trim();
         if (!trimmedPara) return;
 
-        // Dividir limpiamente alrededor de cualquier etiqueta [img:...]
-        const segments = trimmedPara.split(/(\[img:\s*[^\]]+\])/gi);
+        // Dividir limpiamente alrededor de cualquier etiqueta [img:...] o [gamebtn:...]
+        const segments = trimmedPara.split(/(\[img:\s*[^\]]+\]|\[gamebtn:\s*[a-z0-9_]+\])/gi);
         segments.forEach(seg => {
           const text = seg.trim();
           if (!text) return;
@@ -1040,6 +1264,22 @@ try {
               lastEndedWithFigure = true;
             } else {
               blocks.push(renderVisitorImageTag(text));
+            }
+            return;
+          }
+
+          const gameBtnMatch = text.match(/^\[gamebtn:\s*([a-z0-9_]+)\]$/i);
+          if (gameBtnMatch) {
+            const modeToken = gameBtnMatch[1].toLowerCase();
+            if (activeGameKey && !seenGameBtnModes.has(modeToken)) {
+              const renderedBtn = editableMode
+                ? buildEditableInlineGameBtnHTML(activeGameKey, modeToken)
+                : renderVisitorInlineGameBtnHTML(activeGameKey, modeToken);
+              if (renderedBtn) {
+                seenGameBtnModes.add(modeToken);
+                blocks.push(renderedBtn);
+                if (editableMode) lastEndedWithFigure = true;
+              }
             }
             return;
           }
@@ -1088,7 +1328,7 @@ try {
       if (hasImg) {
         const auraAttr = post.imageAura ? `data-aura="${escapeHtmlAttr(post.imageAura)}"` : '';
         const cropTargetExpr = currentGameBlogKey ? `'game:${escapeHtmlAttr(currentGameBlogKey)}'` : 'currentBlogIndex';
-        const showCropBtn = !currentGameBlogKey || currentGameBlogKey === 'memorama' || currentGameBlogKey === 'sixbysix';
+        const showCropBtn = !currentGameBlogKey || currentGameBlogKey === 'memorama' || currentGameBlogKey === 'sixbysix' || currentGameBlogKey === 'wordhunt';
         return `
           <figure class="main-img-figure" id="blogLiveCoverFigure">
             <div class="figure-floating-actions" contenteditable="false">
@@ -1715,7 +1955,7 @@ try {
       if (!modalBody) return;
 
       const modalBox = document.querySelector('#blogReadModal .blog-modal-box');
-      if (modalBox) modalBox.classList.remove('is-minigame-active');
+      if (modalBox) modalBox.classList.remove('is-minigame-active', 'is-game-blog-modal', 'is-game-admin-editing');
 
       resetBlogParagraphRevealState(modalBody);
       resetBlogModalAdaptiveTheme();
@@ -1868,6 +2108,7 @@ try {
       if (gameKey === 'why') return 'por-que';
       if (gameKey === 'memorama') return 'memorama';
       if (gameKey === 'sixbysix') return '6x6';
+      if (gameKey === 'wordhunt') return 'sopa';
       const gPost = gamesData && gamesData.blogs && gamesData.blogs[gameKey];
       return buildCleanShareSlug((gPost && gPost.title) || gameKey, 'juego');
     }
@@ -1918,7 +2159,7 @@ try {
       }
       window.__isMiniGameScreenOpen = false;
       if (modalBox) {
-        modalBox.classList.remove('is-minigame-active');
+        modalBox.classList.remove('is-minigame-active', 'is-game-blog-modal', 'is-game-admin-editing');
       }
 
       resetBlogParagraphRevealState(body);
@@ -2137,18 +2378,21 @@ try {
         const cleanLower = decodedSlug.toLowerCase().trim();
         const slugNorm = buildCleanShareSlug(decodedSlug, 'pensamiento');
 
-        // 1a. Blogs de Juegos (por-que, memorama, 6x6 o título personalizado)
+        // 1a. Blogs de Juegos (por-que, memorama, 6x6, sopa o título personalizado)
         const gameAliases = {
           'por-que': 'why',
           'porque': 'why',
           'why': 'why',
           'memorama': 'memorama',
           '6x6': 'sixbysix',
-          'sixbysix': 'sixbysix'
+          'sixbysix': 'sixbysix',
+          'sopa': 'wordhunt',
+          '10x10': 'wordhunt',
+          'wordhunt': 'wordhunt'
         };
         let matchedGameKey = gameAliases[cleanLower] || gameAliases[slugNorm] || null;
         if (!matchedGameKey && gamesData && gamesData.blogs) {
-          matchedGameKey = ['why', 'memorama', 'sixbysix'].find((k) => {
+          matchedGameKey = ['why', 'memorama', 'sixbysix', 'wordhunt'].find((k) => {
             const gp = gamesData.blogs[k];
             return gp && buildCleanShareSlug(gp.title, 'juego') === slugNorm;
           }) || null;
@@ -2205,8 +2449,8 @@ try {
       // 2. Compatibilidad con parámetros antiguos (?juego=..., ?blog=..., ?merch=...)
       if (gameParam) {
         const gLower = gameParam.toLowerCase();
-        const mappedKey = (gLower === '6x6' || gLower === 'por-que')
-          ? (gLower === '6x6' ? 'sixbysix' : 'why')
+        const mappedKey = (gLower === '6x6' || gLower === 'por-que' || gLower === 'sopa' || gLower === '10x10')
+          ? (gLower === '6x6' ? 'sixbysix' : (gLower === 'por-que' ? 'why' : 'wordhunt'))
           : gLower;
         if (gamesData && gamesData.blogs && gamesData.blogs[mappedKey]) {
           hasResolvedInitialSharedDeepLink = true;
@@ -2330,10 +2574,14 @@ try {
 
     function buildGameCardFallbackSvg(gameKey) {
       if (gameKey === 'memorama') {
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240"><rect width="360" height="240" fill="#070910"/><g stroke="#8ca2e6" stroke-opacity="0.55" stroke-width="2" fill="#0f1526"><rect x="68" y="34" width="48" height="68" rx="8"/><rect x="126" y="34" width="48" height="68" rx="8"/><rect x="184" y="34" width="48" height="68" rx="8"/><rect x="242" y="34" width="48" height="68" rx="8"/><rect x="68" y="114" width="48" height="68" rx="8"/><rect x="126" y="114" width="48" height="68" rx="8" fill="#1e2a4a" stroke="#dbe5ff"/><rect x="184" y="114" width="48" height="68" rx="8" fill="#1e2a4a" stroke="#dbe5ff"/><rect x="242" y="114" width="48" height="68" rx="8"/></g><text x="150" y="157" text-anchor="middle" font-family="serif" font-size="26" fill="#eef3ff">✠</text><text x="210" y="157" text-anchor="middle" font-family="serif" font-size="26" fill="#eef3ff">✠</text></svg>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="mg" cx="50%" cy="42%" r="72%"><stop offset="0%" stop-color="#22325e" stop-opacity="0.82"/><stop offset="100%" stop-color="#05070e" stop-opacity="1"/></radialGradient></defs><rect width="480" height="220" fill="url(#mg)"/><g stroke="#8ca2e6" stroke-opacity="0.54" stroke-width="2" fill="#0d1324"><rect x="112" y="24" width="58" height="78" rx="11"/><rect x="184" y="24" width="58" height="78" rx="11" fill="#1b294d" stroke="#c8d8ff"/><rect x="256" y="24" width="58" height="78" rx="11"/><rect x="328" y="24" width="58" height="78" rx="11"/><rect x="112" y="114" width="58" height="78" rx="11"/><rect x="184" y="114" width="58" height="78" rx="11"/><rect x="256" y="114" width="58" height="78" rx="11" fill="#1b294d" stroke="#c8d8ff"/><rect x="328" y="114" width="58" height="78" rx="11"/></g><text x="213" y="72" text-anchor="middle" font-family="serif" font-size="28" fill="#eef3ff">✠</text><text x="285" y="162" text-anchor="middle" font-family="serif" font-size="28" fill="#eef3ff">✠</text></svg>`;
         return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
       }
-      const svg6 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240"><rect width="360" height="240" fill="#070910"/><g stroke="#8ca2e6" stroke-opacity="0.5" stroke-width="1.6" fill="#0f1526"><rect x="92" y="32" width="54" height="54" rx="7"/><rect x="153" y="32" width="54" height="54" rx="7"/><rect x="214" y="32" width="54" height="54" rx="7"/><rect x="92" y="93" width="54" height="54" rx="7"/><rect x="153" y="93" width="54" height="54" rx="7" fill="#1e2a4a" stroke="#dbe5ff"/><rect x="214" y="93" width="54" height="54" rx="7"/><rect x="92" y="154" width="54" height="54" rx="7"/><rect x="153" y="154" width="54" height="54" rx="7"/><rect x="214" y="154" width="54" height="54" rx="7"/></g><text x="119" y="67" text-anchor="middle" font-family="serif" font-size="22" fill="#9fb2eb">1</text><text x="180" y="128" text-anchor="middle" font-family="serif" font-size="23" font-weight="bold" fill="#ffffff">6×6</text><text x="241" y="189" text-anchor="middle" font-family="serif" font-size="22" fill="#9fb2eb">36</text></svg>`;
+      if (gameKey === 'wordhunt') {
+        const svgW = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="wg" cx="50%" cy="42%" r="72%"><stop offset="0%" stop-color="#22325e" stop-opacity="0.82"/><stop offset="100%" stop-color="#05070e" stop-opacity="1"/></radialGradient></defs><rect width="480" height="220" fill="url(#wg)"/><g stroke="#8ca2e6" stroke-opacity="0.46" stroke-width="1.8" fill="#0d1324"><rect x="116" y="22" width="52" height="52" rx="10"/><rect x="180" y="22" width="52" height="52" rx="10"/><rect x="244" y="22" width="52" height="52" rx="10"/><rect x="308" y="22" width="52" height="52" rx="10"/><rect x="116" y="84" width="52" height="52" rx="10" fill="#21428a" stroke="#a6c6ff"/><rect x="180" y="84" width="52" height="52" rx="10" fill="#21428a" stroke="#a6c6ff"/><rect x="244" y="84" width="52" height="52" rx="10" fill="#21428a" stroke="#a6c6ff"/><rect x="308" y="84" width="52" height="52" rx="10"/><rect x="116" y="146" width="52" height="52" rx="10"/><rect x="180" y="146" width="52" height="52" rx="10"/><rect x="244" y="146" width="52" height="52" rx="10"/><rect x="308" y="146" width="52" height="52" rx="10"/></g><text x="142" y="119" text-anchor="middle" font-family="serif" font-size="25" font-weight="bold" fill="#ffffff">S</text><text x="206" y="119" text-anchor="middle" font-family="serif" font-size="25" font-weight="bold" fill="#ffffff">O</text><text x="270" y="119" text-anchor="middle" font-family="serif" font-size="25" font-weight="bold" fill="#ffffff">L</text><text x="142" y="56" text-anchor="middle" font-family="serif" font-size="21" fill="#95aae8">A</text><text x="206" y="56" text-anchor="middle" font-family="serif" font-size="21" fill="#95aae8">Z</text><text x="334" y="180" text-anchor="middle" font-family="serif" font-size="21" fill="#95aae8">R</text></svg>`;
+        return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgW);
+      }
+      const svg6 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 220" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="sg" cx="50%" cy="42%" r="72%"><stop offset="0%" stop-color="#22325e" stop-opacity="0.82"/><stop offset="100%" stop-color="#05070e" stop-opacity="1"/></radialGradient></defs><rect width="480" height="220" fill="url(#sg)"/><g stroke="#8ca2e6" stroke-opacity="0.5" stroke-width="1.8" fill="#0d1324"><rect x="116" y="22" width="52" height="52" rx="10"/><rect x="180" y="22" width="52" height="52" rx="10"/><rect x="244" y="22" width="52" height="52" rx="10"/><rect x="308" y="22" width="52" height="52" rx="10"/><rect x="116" y="84" width="52" height="52" rx="10"/><rect x="180" y="84" width="52" height="52" rx="10" fill="#1e2d57" stroke="#dbe5ff"/><rect x="244" y="84" width="52" height="52" rx="10" fill="#1e2d57" stroke="#dbe5ff"/><rect x="308" y="84" width="52" height="52" rx="10"/><rect x="116" y="146" width="52" height="52" rx="10"/><rect x="180" y="146" width="52" height="52" rx="10"/><rect x="244" y="146" width="52" height="52" rx="10"/><rect x="308" y="146" width="52" height="52" rx="10"/></g><text x="142" y="56" text-anchor="middle" font-family="serif" font-size="21" fill="#95aae8">1</text><text x="238" y="119" text-anchor="middle" font-family="serif" font-size="23" font-weight="bold" fill="#ffffff">6 × 6</text><text x="334" y="180" text-anchor="middle" font-family="serif" font-size="20" fill="#95aae8">36</text></svg>`;
       return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg6);
     }
 
@@ -2354,8 +2602,9 @@ try {
       if (!container) return;
 
       const cardsSpec = [
-        { key: 'memorama', defaultTitle: 'Memorama', isEven: false },
-        { key: 'sixbysix', defaultTitle: '6x6', isEven: true }
+        { key: 'memorama', defaultTitle: 'Memorama' },
+        { key: 'sixbysix', defaultTitle: '6x6' },
+        { key: 'wordhunt', defaultTitle: 'Sopa' }
       ];
 
       container.innerHTML = cardsSpec.map((spec) => {
@@ -2365,42 +2614,33 @@ try {
         const parsedFit = parsePostImageCrop(blogObj.imageFit || 'cover-center');
         const fitStyle = getFitCssForPost(blogObj.imageFit || 'cover-center');
         const cropAttrs = parsedFit.isCrop ? `data-crop-z="${parsedFit.z.toFixed(3)}" onload="syncBlogCroppedThumbCover(this)"` : '';
-        const thumbClasses = parsedFit.isCrop ? 'blog-thumb blog-thumb-cropped' : 'blog-thumb';
-        const parityClass = spec.isEven ? 'even-preview has-thumb img-right' : 'odd-preview has-thumb img-left';
+        const thumbClasses = parsedFit.isCrop ? 'blog-thumb game-launcher-thumb blog-thumb-cropped' : 'blog-thumb game-launcher-thumb';
         const fallbackAttr = escapeHtmlAttr(buildGameCardFallbackSvg(spec.key));
 
         if (isAdminMode) {
           const hasRealCover = Boolean(blogObj.image && blogObj.image.trim());
           return `
-            <article class="blog-article ${parityClass}" role="button" tabindex="0" onclick="openGameBlogModal('${spec.key}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGameBlogModal('${spec.key}');}" title="Toca para editar el blog y opciones de ${escapeHtmlAttr(displayTitle)}">
-              <div class="blog-thumb-frame blog-thumb-admin-wrap" onclick="event.stopPropagation(); ${hasRealCover ? `openBlogThumbCropModal('game:${spec.key}')` : `openGameBlogModal('${spec.key}')`}" title="${hasRealCover ? 'Recortar miniatura' : 'Abrir editor para elegir portada'}">
+            <article class="game-launcher-card is-admin-card" role="button" tabindex="0" onclick="openGameBlogModal('${spec.key}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGameBlogModal('${spec.key}');}" title="Toca para editar el blog y opciones de ${escapeHtmlAttr(displayTitle)}">
+              <div class="game-launcher-art-wrap blog-thumb-admin-wrap">
                 <img src="${escapeHtmlAttr(imgSrc)}" alt="${escapeHtmlAttr(displayTitle)}" class="${thumbClasses}" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${cropAttrs} style="${fitStyle}" onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='${fallbackAttr}';}">
-                <span class="blog-thumb-crop-hint">${hasRealCover ? '✂️' : '🖼️'}</span>
               </div>
-              <div class="blog-content">
-                <div class="blog-card-top">
-                  <h3>${formatPreviewTitleUnbroken(displayTitle)}</h3>
-                  <div class="blog-meta-row" style="justify-content:flex-end;">
-                    <span class="blog-preview-arrow" aria-hidden="true"><i class="fa-solid fa-pen-to-square" style="font-size:0.82rem;margin-right:4px;"></i><i class="fa-solid fa-arrow-right-long"></i></span>
-                  </div>
-                </div>
+              <div class="game-launcher-scrim" aria-hidden="true"></div>
+              <button type="button" class="blog-thumb-crop-hint is-game-admin-crop-btn" onclick="event.stopPropagation(); ${hasRealCover ? `openBlogThumbCropModal('game:${spec.key}')` : `openGameBlogModal('${spec.key}')`}" title="${hasRealCover ? 'Recortar miniatura' : 'Abrir editor para elegir portada'}">${hasRealCover ? '✂️' : '🖼️'}</button>
+              <div class="game-launcher-meta">
+                <h3>${formatPreviewTitleUnbroken(displayTitle)}</h3>
               </div>
             </article>
           `;
         }
 
         return `
-          <article class="blog-article ${parityClass}" role="button" tabindex="0" onclick="triggerGameBlogOpen('${spec.key}', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerGameBlogOpen('${spec.key}', this);}">
-            <div class="blog-thumb-frame">
+          <article class="game-launcher-card" role="button" tabindex="0" onclick="triggerGameBlogOpen('${spec.key}', this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerGameBlogOpen('${spec.key}', this);}" title="Abrir ${escapeHtmlAttr(displayTitle)}">
+            <div class="game-launcher-art-wrap">
               <img src="${escapeHtmlAttr(imgSrc)}" alt="${escapeHtmlAttr(displayTitle)}" class="${thumbClasses}" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${cropAttrs} style="${fitStyle}" onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='${fallbackAttr}';}">
             </div>
-            <div class="blog-content">
-              <div class="blog-card-top">
-                <h3>${formatPreviewTitleUnbroken(displayTitle)}</h3>
-                <div class="blog-meta-row" style="justify-content:flex-end;">
-                  <span class="blog-preview-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right-long"></i></span>
-                </div>
-              </div>
+            <div class="game-launcher-scrim" aria-hidden="true"></div>
+            <div class="game-launcher-meta">
+              <h3>${formatPreviewTitleUnbroken(displayTitle)}</h3>
             </div>
           </article>
         `;
@@ -2461,6 +2701,45 @@ try {
       return list;
     }
 
+    function renderGameBlogBottomActionsStackHTML(gameKey, inAdminEditor, placedModesSet = null) {
+      let backHex = '#1f2b4d';
+      if (gameKey === 'why') {
+        backHex = normalizeCssColorToHex((gamesData.blogs.why && gamesData.blogs.why.backBtnColor) || '#25335c') || '#25335c';
+      } else if (gameKey === 'memorama') {
+        backHex = normalizeCssColorToHex((gamesData.memorama && gamesData.memorama.backBtnColor) || '#1f2b4d') || '#1f2b4d';
+      } else if (gameKey === 'wordhunt') {
+        backHex = normalizeCssColorToHex((gamesData.wordHunt && gamesData.wordHunt.backBtnColor) || '#1f2b4d') || '#1f2b4d';
+      } else if (gameKey === 'sixbysix') {
+        backHex = normalizeCssColorToHex((gamesData.sixBySix && gamesData.sixBySix.backBtnColor) || '#1f2b4d') || '#1f2b4d';
+      }
+
+      const rawBlogContent = (gamesData && gamesData.blogs && gamesData.blogs[gameKey] && gamesData.blogs[gameKey].content) || '';
+      const placedModes = (placedModesSet instanceof Set) ? placedModesSet : extractPlacedGameBtnModes(rawBlogContent);
+      const specs = getGameBlogModeButtonSpecs(gameKey);
+      const remainingSpecs = specs.filter(spec => !placedModes.has(spec.modeToken));
+
+      const modesRowHTML = remainingSpecs.length ? `
+        <div class="game-blog-modes-row${remainingSpecs.length === 1 ? ' is-single-mode' : ''}">
+          ${remainingSpecs.map(spec => buildGameModeSingleButtonSlotHTML(gameKey, spec, { previewOnly: false })).join('')}
+        </div>
+      ` : '';
+
+      const diffRowHTML = (gameKey === 'memorama' && !placedModes.has('memorama_vspc'))
+        ? buildMemoramaVsPcDiffRowHTML(false)
+        : '';
+
+      return `
+        <div class="game-blog-actions-stack" contenteditable="false">
+          ${modesRowHTML}
+          ${diffRowHTML}
+          <div class="game-blog-circle-actions-row">
+            <button type="button" id="gameBlogBackActionBtn" class="game-custom-btn is-volver-btn is-circle-action-btn" style="${computeGameButtonStyleAttr(backHex)}" onclick="${inAdminEditor ? 'finishInlineBlogEdit()' : 'closeBlogModal()'}" title="Volver" aria-label="Volver"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+            <button type="button" id="gameBlogShareActionBtn" class="game-custom-btn is-volver-btn blog-share-btn is-circle-action-btn" style="${computeGameButtonStyleAttr(backHex)}" onclick="shareCurrentBlog()" title="Compartir este blog" aria-label="Compartir"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i></button>
+          </div>
+        </div>
+      `;
+    }
+
     function renderGameBlogBottomControlsHTML(gameKey, inAdminEditor) {
       if (gameKey === 'why') {
         const backHex = normalizeCssColorToHex((gamesData.blogs.why && gamesData.blogs.why.backBtnColor) || '#25335c') || '#25335c';
@@ -2483,11 +2762,8 @@ try {
 
         return `
           ${adminColorsHTML}
-          <div class="game-blog-actions-stack" contenteditable="false">
-            <div class="game-blog-modes-row">
-              <button type="button" id="gameBlogBackActionBtn" class="game-custom-btn is-volver-btn" style="${computeGameButtonStyleAttr(backHex)}" onclick="${inAdminEditor ? 'finishInlineBlogEdit()' : 'closeBlogModal()'}">Volver</button>
-              <button type="button" id="gameBlogShareActionBtn" class="game-custom-btn is-volver-btn blog-share-btn" style="${computeGameButtonStyleAttr(backHex)}" onclick="shareCurrentBlog()" title="Compartir este blog"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Compartir</span></button>
-            </div>
+          <div id="gameBlogBottomActionsMount" contenteditable="false">
+            ${renderGameBlogBottomActionsStackHTML('why', inAdminEditor)}
           </div>
         `;
       }
@@ -2598,19 +2874,47 @@ try {
 
         return `
           ${adminPanelHTML}
-          <div class="game-blog-actions-stack" contenteditable="false">
-            <div class="game-blog-modes-row">
-              <button type="button" id="memoramaSoloLaunchBtn" class="game-custom-btn" style="${computeGameButtonStyleAttr(soloHex)}" onclick="launchMiniGameFromBlog('memorama', 'solo')">Solo</button>
-              <button type="button" id="memoramaVsPcLaunchBtn" class="game-custom-btn" style="${computeGameButtonStyleAttr(vsPcHex)}" onclick="toggleMemoramaVsPcDifficultyRow('blogVsPcDiffRow')">Vs PC</button>
+          <div id="gameBlogBottomActionsMount" contenteditable="false">
+            ${renderGameBlogBottomActionsStackHTML('memorama', inAdminEditor)}
+          </div>
+        `;
+      }
+
+      if (gameKey === 'wordhunt') {
+        const wh = gamesData.wordHunt || {};
+        const repeatedHex = normalizeCssColorToHex(wh.repeatedBtnColor || wh.playBtnColor || '#5a74bf') || '#5a74bf';
+        const decoysHex = normalizeCssColorToHex(wh.decoysBtnColor || '#364d8f') || '#364d8f';
+        const retryHex = normalizeCssColorToHex(wh.retryBtnColor || '#4a63ab') || '#4a63ab';
+        const backHex = normalizeCssColorToHex(wh.backBtnColor || '#1f2b4d') || '#1f2b4d';
+
+        const adminWhHTML = inAdminEditor ? `
+          <div class="game-admin-config-panel" contenteditable="false">
+            <h4 class="game-admin-config-title">🎨 Colores de los Botones (Sopa)</h4>
+            <div class="game-admin-colors-grid">
+              <label class="game-admin-color-item">
+                <span>Mismas letras</span>
+                <input type="color" value="${escapeHtmlAttr(repeatedHex)}" oninput="updateGameButtonColorLive('wordhunt', 'repeatedBtnColor', this.value)">
+              </label>
+              <label class="game-admin-color-item">
+                <span>5 palabras</span>
+                <input type="color" value="${escapeHtmlAttr(decoysHex)}" oninput="updateGameButtonColorLive('wordhunt', 'decoysBtnColor', this.value)">
+              </label>
+              <label class="game-admin-color-item">
+                <span>Reintentar</span>
+                <input type="color" value="${escapeHtmlAttr(retryHex)}" oninput="updateGameButtonColorLive('wordhunt', 'retryBtnColor', this.value)">
+              </label>
+              <label class="game-admin-color-item">
+                <span>Volver</span>
+                <input type="color" value="${escapeHtmlAttr(backHex)}" oninput="updateGameButtonColorLive('wordhunt', 'backBtnColor', this.value)">
+              </label>
             </div>
-            <div id="blogVsPcDiffRow" class="game-blog-vspc-subrow" style="display:none;">
-              <button type="button" id="memoramaVsPcEasyLaunchBtn" class="game-custom-btn is-submode-btn" style="${computeGameButtonStyleAttr(vsPcEasyHex)}" onclick="launchMiniGameFromBlog('memorama', 'vspc-easy')">Fácil</button>
-              <button type="button" id="memoramaVsPcHardLaunchBtn" class="game-custom-btn is-submode-btn" style="${computeGameButtonStyleAttr(vsPcHardHex)}" onclick="launchMiniGameFromBlog('memorama', 'vspc-hard')">Difícil</button>
-            </div>
-            <div class="game-blog-modes-row">
-              <button type="button" id="gameBlogBackActionBtn" class="game-custom-btn is-volver-btn" style="${computeGameButtonStyleAttr(backHex)}" onclick="${inAdminEditor ? 'finishInlineBlogEdit()' : 'closeBlogModal()'}">Volver</button>
-              <button type="button" id="gameBlogShareActionBtn" class="game-custom-btn is-volver-btn blog-share-btn" style="${computeGameButtonStyleAttr(backHex)}" onclick="shareCurrentBlog()" title="Compartir este blog"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Compartir</span></button>
-            </div>
+          </div>
+        ` : '';
+
+        return `
+          ${adminWhHTML}
+          <div id="gameBlogBottomActionsMount" contenteditable="false">
+            ${renderGameBlogBottomActionsStackHTML('wordhunt', inAdminEditor)}
           </div>
         `;
       }
@@ -2653,22 +2957,127 @@ try {
 
       return `
         ${adminSixHTML}
-        <div class="game-blog-actions-stack" contenteditable="false">
-          <div class="game-blog-modes-row">
-            <button type="button" id="sixEasyLaunchBtn" class="game-custom-btn" style="${computeGameButtonStyleAttr(easyHex)}" onclick="launchMiniGameFromBlog('sixbysix', 'easy')">Fácil</button>
-            <button type="button" id="sixHardLaunchBtn" class="game-custom-btn" style="${computeGameButtonStyleAttr(hardHex)}" onclick="launchMiniGameFromBlog('sixbysix', 'hard')">Difícil</button>
-          </div>
-          <div class="game-blog-modes-row">
-            <button type="button" id="gameBlogBackActionBtn" class="game-custom-btn is-volver-btn" style="${computeGameButtonStyleAttr(backHex)}" onclick="${inAdminEditor ? 'finishInlineBlogEdit()' : 'closeBlogModal()'}">Volver</button>
-            <button type="button" id="gameBlogShareActionBtn" class="game-custom-btn is-volver-btn blog-share-btn" style="${computeGameButtonStyleAttr(backHex)}" onclick="shareCurrentBlog()" title="Compartir este blog"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Compartir</span></button>
-          </div>
+        <div id="gameBlogBottomActionsMount" contenteditable="false">
+          ${renderGameBlogBottomActionsStackHTML('sixbysix', inAdminEditor)}
         </div>
       `;
     }
 
+    function refreshGameBlogBottomActionsAndToolbar() {
+      const gKey = currentGameBlogKey;
+      if (!gKey || !gamesData || !gamesData.blogs || !gamesData.blogs[gKey]) return;
+      const bodyEl = document.getElementById('blogEditableBody');
+      const serialized = bodyEl
+        ? serializeEditableBlogBodyToContent(bodyEl)
+        : (gamesData.blogs[gKey].content || '');
+      const placedModes = extractPlacedGameBtnModes(serialized);
+
+      const mount = document.getElementById('gameBlogBottomActionsMount');
+      if (mount) {
+        mount.innerHTML = renderGameBlogBottomActionsStackHTML(gKey, Boolean(isAdminMode), placedModes);
+        const modalBody = document.getElementById('blogModalBody');
+        if (modalBody && typeof ensureGameRecordsLoaded === 'function') {
+          ensureGameRecordsLoaded().then((recMod) => {
+            if (recMod && typeof recMod.syncModalGameRecords === 'function' && !window.__isMiniGameScreenOpen && currentGameBlogKey === gKey) {
+              recMod.syncModalGameRecords(gKey, modalBody);
+            }
+          }).catch(() => {});
+        }
+      }
+
+      const toolbarGroup = document.getElementById('wysiwygGameModeBtnsGroup');
+      if (toolbarGroup) {
+        toolbarGroup.innerHTML = renderToolbarGameModeButtonsHTML(gKey, serialized);
+      }
+    }
+
+    function insertInlineGameBtnBlock(modeToken) {
+      const gKey = currentGameBlogKey;
+      const cleanMode = String(modeToken || '').trim().toLowerCase();
+      if (!gKey || !cleanMode) return;
+      const specs = getGameBlogModeButtonSpecs(gKey);
+      const spec = specs.find(s => s.modeToken === cleanMode);
+      if (!spec) return;
+
+      const bodyEl = document.getElementById('blogEditableBody');
+      if (!bodyEl) return;
+
+      const modalBody = document.getElementById('blogModalBody');
+      if (modalBody && hasPendingBlogParagraphReveal(modalBody)) {
+        resetBlogParagraphRevealState(modalBody);
+      }
+
+      saveCurrentBlogSelection();
+
+      let blockEl = bodyEl.querySelector(`.blutu-editable-gamebtn[data-game-btn-mode="${cleanMode}"]`);
+      const wasExisting = Boolean(blockEl);
+      if (!blockEl) {
+        const temp = document.createElement('div');
+        temp.innerHTML = buildEditableInlineGameBtnHTML(gKey, cleanMode).trim();
+        blockEl = temp.firstElementChild;
+      }
+      if (!blockEl) return;
+
+      const targetBlock = (savedBlogActiveBlock && bodyEl.contains(savedBlogActiveBlock))
+        ? savedBlogActiveBlock
+        : bodyEl.lastElementChild;
+
+      if (targetBlock !== blockEl) {
+        if (
+          targetBlock &&
+          !(targetBlock.innerText || '').trim() &&
+          targetBlock.tagName !== 'FIGURE' &&
+          !targetBlock.classList.contains('blutu-editable-gamebtn')
+        ) {
+          bodyEl.replaceChild(blockEl, targetBlock);
+        } else if (targetBlock && targetBlock.nextSibling) {
+          bodyEl.insertBefore(blockEl, targetBlock.nextSibling);
+        } else {
+          bodyEl.appendChild(blockEl);
+        }
+      }
+
+      if (
+        !blockEl.nextElementSibling ||
+        blockEl.nextElementSibling.classList.contains('blutu-editable-figure') ||
+        blockEl.nextElementSibling.classList.contains('blutu-editable-gamebtn')
+      ) {
+        const nextP = document.createElement('p');
+        nextP.setAttribute('data-trailing-guard', 'true');
+        nextP.innerHTML = '<br>';
+        if (blockEl.nextSibling) bodyEl.insertBefore(nextP, blockEl.nextSibling);
+        else bodyEl.appendChild(nextP);
+      }
+
+      bodyEl.setAttribute('data-is-empty', 'false');
+      syncLiveBlogModalToMemory(true);
+      refreshGameBlogBottomActionsAndToolbar();
+      blockEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (typeof showToast === 'function') {
+        showToast(wasExisting
+          ? `🎮 Botón "${spec.label}" movido en el texto`
+          : `🎮 Botón "${spec.label}" insertado en el texto`);
+      }
+    }
+    window.insertInlineGameBtnBlock = insertInlineGameBtnBlock;
+
+    function removeInlineGameBtnBlock(btnEl) {
+      const block = btnEl ? btnEl.closest('.blutu-editable-gamebtn') : null;
+      const bodyEl = document.getElementById('blogEditableBody');
+      if (!block || !bodyEl) return;
+      block.remove();
+      if (!bodyEl.children.length) {
+        bodyEl.innerHTML = '<p><br></p>';
+      }
+      syncLiveBlogModalToMemory(true);
+      refreshGameBlogBottomActionsAndToolbar();
+    }
+    window.removeInlineGameBtnBlock = removeInlineGameBtnBlock;
+
     function openGameBlogModal(gameKey, forcePreview = false, options = {}) {
       if (!gamesData || !gamesData.blogs || !gamesData.blogs[gameKey]) return;
-      if (gameKey === 'memorama' || gameKey === 'sixbysix') {
+      const isPlayableGameBlog = (gameKey === 'memorama' || gameKey === 'sixbysix' || gameKey === 'wordhunt');
+      if (isPlayableGameBlog) {
         ensureGamesEngineLoaded();
       }
 
@@ -2694,14 +3103,21 @@ try {
       const modalBox = document.querySelector('#blogReadModal .blog-modal-box');
       if (!modalBody || !modalEl) return;
 
-      if (modalBox) modalBox.classList.remove('is-minigame-active');
+      if (modalBox) {
+        modalBox.classList.remove('is-minigame-active');
+        modalBox.classList.add('is-game-blog-modal');
+        modalBox.classList.toggle('is-game-admin-editing', Boolean(isAdminMode && !forcePreview));
+      }
 
       resetBlogParagraphRevealState(modalBody);
       resetBlogModalAdaptiveTheme();
 
       if (isAdminMode && !forcePreview) {
-        const bodyHTML = renderBlogArticleBodyHTML(post.content || '', true);
+        const bodyHTML = renderBlogArticleBodyHTML(post.content || '', true, { gameKey });
         const isEmptyBody = !(post.content && post.content.trim());
+        const toolbarGameModesHTML = isPlayableGameBlog
+          ? `<div class="wysiwyg-tool-group wysiwyg-game-modes-group" id="wysiwygGameModeBtnsGroup">${renderToolbarGameModeButtonsHTML(gameKey, post.content || '')}</div>`
+          : '';
 
         modalBody.innerHTML = `
           <div class="wysiwyg-blog-toolbar" contenteditable="false">
@@ -2716,6 +3132,7 @@ try {
             <div class="wysiwyg-tool-group">
               <button type="button" class="wysiwyg-tool-btn is-primary" onmousedown="event.preventDefault()" onclick="finishInlineBlogEdit()" title="Aplicar y volver">✓ Listo</button>
             </div>
+            ${toolbarGameModesHTML}
           </div>
 
           <h1 id="blogLiveTitle" contenteditable="true" spellcheck="true" data-placeholder="Título del blog..." style="margin-bottom:18px;" oninput="scheduleLiveBlogModalSync()" onpaste="handlePlainTextPaste(event)" onkeydown="handleLiveBlogTitleKeydown(event)">${escapeHtmlText(post.title || '')}</h1>
@@ -2736,10 +3153,15 @@ try {
           modalBody.querySelectorAll('img.blog-thumb-cropped').forEach(syncBlogCroppedThumbCover);
         });
       } else {
-        const formattedContentHTML = renderBlogArticleBodyHTML(post.content || '', false);
+        const formattedContentHTML = renderBlogArticleBodyHTML(post.content || '', false, { gameKey });
 
         modalBody.innerHTML = `
-          <h1 style="margin-bottom:18px;">${formatPreviewTitleUnbroken(post.title)}</h1>
+          <div class="game-blog-lobby-crest" aria-hidden="true">
+            <span class="minigame-crest-line"></span>
+            <img src="blutu_logo.png" alt="" class="minigame-crest-logo" decoding="async">
+            <span class="minigame-crest-line"></span>
+          </div>
+          <h1>${formatPreviewTitleUnbroken(post.title)}</h1>
           ${post.image ? `
             <figure class="main-img-figure">
               <img src="${escapeHtmlAttr(post.image)}" class="main-img" ${post.imageAura ? `data-aura="${escapeHtmlAttr(post.imageAura)}"` : ''} alt="${escapeHtmlAttr(post.title || '')}">
@@ -2767,6 +3189,14 @@ try {
         triggerBlogParagraphsOpeningReveal(modalBody);
       }
       requestAnimationFrame(() => applyLiveBlogImagesAura(modalBody, post));
+
+      if (isPlayableGameBlog && !window.__isMiniGameScreenOpen) {
+        ensureGameRecordsLoaded().then((recMod) => {
+          if (recMod && typeof recMod.syncModalGameRecords === 'function' && !window.__isMiniGameScreenOpen && currentGameBlogKey === gameKey) {
+            recMod.syncModalGameRecords(gameKey, modalBody);
+          }
+        });
+      }
     }
     window.openGameBlogModal = openGameBlogModal;
 
@@ -2800,6 +3230,7 @@ try {
           const styleAttr = computeGameButtonStyleAttr(cleanHex);
           const el = document.getElementById(targetId);
           if (el) el.setAttribute('style', styleAttr);
+          document.querySelectorAll(`[data-game-live-color-btn="${targetId}"]`).forEach(b => b.setAttribute('style', styleAttr));
           if (propName === 'backBtnColor') {
             const shareBtn = document.getElementById('gameBlogShareActionBtn');
             if (shareBtn) shareBtn.setAttribute('style', styleAttr);
@@ -2817,6 +3248,28 @@ try {
           const styleAttr = computeGameButtonStyleAttr(cleanHex);
           const el = document.getElementById(targetId);
           if (el) el.setAttribute('style', styleAttr);
+          document.querySelectorAll(`[data-game-live-color-btn="${targetId}"]`).forEach(b => b.setAttribute('style', styleAttr));
+          if (propName === 'backBtnColor') {
+            const shareBtn = document.getElementById('gameBlogShareActionBtn');
+            if (shareBtn) shareBtn.setAttribute('style', styleAttr);
+          }
+        }
+      } else if (sectionKey === 'wordhunt') {
+        if (!gamesData.wordHunt || typeof gamesData.wordHunt !== 'object') {
+          gamesData.wordHunt = { repeatedBtnColor: '#5a74bf', decoysBtnColor: '#364d8f', retryBtnColor: '#4a63ab', backBtnColor: '#1f2b4d' };
+        }
+        gamesData.wordHunt[propName] = cleanHex;
+        const mapIds = {
+          repeatedBtnColor: 'wordHuntRepeatedLaunchBtn',
+          decoysBtnColor: 'wordHuntDecoysLaunchBtn',
+          backBtnColor: 'gameBlogBackActionBtn'
+        };
+        const targetId = mapIds[propName];
+        if (targetId) {
+          const styleAttr = computeGameButtonStyleAttr(cleanHex);
+          const el = document.getElementById(targetId);
+          if (el) el.setAttribute('style', styleAttr);
+          document.querySelectorAll(`[data-game-live-color-btn="${targetId}"]`).forEach(b => b.setAttribute('style', styleAttr));
           if (propName === 'backBtnColor') {
             const shareBtn = document.getElementById('gameBlogShareActionBtn');
             if (shareBtn) shareBtn.setAttribute('style', styleAttr);
@@ -5445,6 +5898,12 @@ try {
           return;
         }
 
+        if (el.classList && el.classList.contains('blutu-editable-gamebtn')) {
+          const gm = (el.getAttribute('data-game-btn-mode') || '').trim().toLowerCase();
+          if (gm) out += `\n\n[gamebtn:${gm}]\n\n`;
+          return;
+        }
+
         if (tag === 'STRONG' || tag === 'B') {
           const inner = serializeInlineDomNodes(el);
           if (!inner.trim()) {
@@ -5501,12 +5960,12 @@ try {
         let cleaned = String(rawStr || '').replace(/\n$/, '');
         if (!cleaned.trim()) return;
 
-        // Si el bloque contenía [img:...] incrustados, separarlos limpiamente
-        const parts = cleaned.split(/(\[img:\s*[^\]]+\])/gi);
+        // Si el bloque contenía [img:...] o [gamebtn:...] incrustados, separarlos limpiamente
+        const parts = cleaned.split(/(\[img:\s*[^\]]+\]|\[gamebtn:\s*[a-z0-9_]+\])/gi);
         parts.forEach(part => {
           const seg = part.replace(/^\n+|\n+$/g, '');
           if (!seg.trim()) return;
-          if (/^\[img:\s*[^\]]+\]$/i.test(seg.trim())) {
+          if (/^\[img:\s*[^\]]+\]$/i.test(seg.trim()) || /^\[gamebtn:\s*[a-z0-9_]+\]$/i.test(seg.trim())) {
             blocks.push(seg.trim());
             return;
           }
@@ -5542,6 +6001,13 @@ try {
           flushInlineBuffer();
           const figTag = serializeFigureElementToTag(el);
           if (figTag) blocks.push(figTag);
+          return;
+        }
+
+        if (el.classList && el.classList.contains('blutu-editable-gamebtn')) {
+          flushInlineBuffer();
+          const gm = (el.getAttribute('data-game-btn-mode') || '').trim().toLowerCase();
+          if (gm) blocks.push(`[gamebtn:${gm}]`);
           return;
         }
 
@@ -6379,6 +6845,10 @@ try {
       const bodyEl = document.getElementById('blogEditableBody');
       if (!bodyEl) return;
 
+      bodyEl.dataset.lastGameBtnsSig = Array.from(bodyEl.querySelectorAll('.blutu-editable-gamebtn'))
+        .map(el => el.getAttribute('data-game-btn-mode') || '')
+        .join(',');
+
       try {
         document.execCommand('defaultParagraphSeparator', false, 'p');
       } catch (err) {}
@@ -6399,7 +6869,7 @@ try {
         if (!bodyEl.children.length && !hasAnyText) {
           bodyEl.innerHTML = '<p><br></p>';
         }
-        const hasAnyFigure = Boolean(bodyEl.querySelector('figure, img.inline-img'));
+        const hasAnyFigure = Boolean(bodyEl.querySelector('figure, img.inline-img, .blutu-editable-gamebtn'));
         bodyEl.setAttribute('data-is-empty', (hasAnyText || hasAnyFigure) ? 'false' : 'true');
 
         // Solo recalcular capitular del párrafo activo en vez de recorrer todo el DOM en cada tecla
@@ -6408,6 +6878,17 @@ try {
         const activeP = anchorNode && anchorNode.closest ? anchorNode.closest('p') : null;
         if (activeP && bodyEl.contains(activeP)) {
           syncBlogParagraphFirstLetterColors(activeP);
+        }
+        if (currentGameBlogKey) {
+          const btnSig = Array.from(bodyEl.querySelectorAll('.blutu-editable-gamebtn'))
+            .map(el => el.getAttribute('data-game-btn-mode') || '')
+            .join(',');
+          if (bodyEl.dataset.lastGameBtnsSig !== btnSig) {
+            bodyEl.dataset.lastGameBtnsSig = btnSig;
+            syncLiveBlogModalToMemory(false);
+            refreshGameBlogBottomActionsAndToolbar();
+            return;
+          }
         }
         scheduleLiveBlogModalSync();
       });
@@ -6480,7 +6961,7 @@ try {
     window.removeLiveCoverImage = removeLiveCoverImage;
 
     function moveInlineFigureBlock(btnEl, direction) {
-      const fig = btnEl ? btnEl.closest('.blutu-editable-figure') : null;
+      const fig = btnEl ? btnEl.closest('.blutu-editable-figure, .blutu-editable-gamebtn') : null;
       const bodyEl = document.getElementById('blogEditableBody');
       if (!fig || !bodyEl) return;
 
@@ -6489,8 +6970,8 @@ try {
       } else if (direction > 0 && fig.nextElementSibling) {
         bodyEl.insertBefore(fig.nextElementSibling, fig);
       }
-      // Garantizar párrafo editable al final si una figura quedó de última
-      if (bodyEl.lastElementChild && bodyEl.lastElementChild.classList.contains('blutu-editable-figure')) {
+      // Garantizar párrafo editable al final si una figura o botón quedó de último
+      if (bodyEl.lastElementChild && (bodyEl.lastElementChild.classList.contains('blutu-editable-figure') || bodyEl.lastElementChild.classList.contains('blutu-editable-gamebtn'))) {
         const trailingP = document.createElement('p');
         trailingP.setAttribute('data-trailing-guard', 'true');
         trailingP.innerHTML = '<br>';
@@ -7480,8 +7961,9 @@ try {
         // MODO VISITANTE
         const activeButtons = liveButtonsData.filter(b => b.visible !== false);
 
-        if (activeButtons.length === 0) {
+        if (!isLiveSectionVisible || activeButtons.length === 0) {
           liveSec.style.display = 'none';
+          if (typeof syncLastVisibleTombstoneSection === 'function') syncLastVisibleTombstoneSection();
           return;
         }
 
@@ -7700,24 +8182,14 @@ try {
     }
 
     function renderAdminLiveList() {
-      const toggleBtns = document.querySelectorAll('#toggleLiveSectionVisibilityBtn');
-
+      const liveBadge = document.getElementById('liveSectionHiddenBadge');
+      if (liveBadge) {
+        liveBadge.style.display = (isAdminMode && !isLiveSectionVisible) ? 'inline-block' : 'none';
+      }
+      const toggleBtns = document.querySelectorAll('#toggleLiveSectionVisibilityBtn, .toggle-live-section-btn');
       toggleBtns.forEach(btn => {
-        if (isAdminMode) {
-          btn.style.display = 'inline-block';
-          if (isLiveSectionVisible) {
-            btn.innerHTML = '👁️ Visible (Ocultar)';
-            btn.style.background = 'rgba(50, 180, 80, 0.2)';
-            btn.style.borderColor = '#32b450';
-            btn.style.color = '#80ff9f';
-          } else {
-            btn.innerHTML = '🔴 Oculto para visitantes (Mostrar)';
-            btn.style.background = 'rgba(220, 50, 50, 0.2)';
-            btn.style.borderColor = '#ff6666';
-            btn.style.color = '#ff9999';
-          }
-        } else {
-          btn.style.display = 'none';
+        if (typeof applySectionVisibilityBtnStyle === 'function') {
+          applySectionVisibilityBtnStyle(btn, isLiveSectionVisible, 'Conciertos');
         }
       });
     }
@@ -7812,8 +8284,12 @@ try {
 
     function toggleLiveSectionGlobalVisibility() {
       isLiveSectionVisible = !isLiveSectionVisible;
+      window.isLiveSectionVisible = isLiveSectionVisible;
       renderAdminLiveList();
       renderLiveSection();
+      if (typeof syncLastVisibleTombstoneSection === 'function') {
+        syncLastVisibleTombstoneSection();
+      }
     }
 
     function saveLiveButtonsChanges() {
@@ -8010,21 +8486,8 @@ try {
         hiddenBadge.style.display = (isAdminMode && !isMerchSectionVisible) ? 'inline-block' : 'none';
       }
       document.querySelectorAll('.toggle-merch-section-btn').forEach(btn => {
-        if (isAdminMode) {
-          btn.style.display = 'inline-flex';
-          if (isMerchSectionVisible) {
-            btn.innerHTML = '👁️‍🗨️ Visible';
-            btn.style.background = 'rgba(50, 180, 80, 0.2)';
-            btn.style.borderColor = '#32b450';
-            btn.style.color = '#80ff9f';
-          } else {
-            btn.innerHTML = '🙈 Oculto';
-            btn.style.background = 'rgba(200, 150, 50, 0.25)';
-            btn.style.borderColor = '#ffd280';
-            btn.style.color = '#ffd280';
-          }
-        } else {
-          btn.style.display = 'none';
+        if (typeof applySectionVisibilityBtnStyle === 'function') {
+          applySectionVisibilityBtnStyle(btn, isMerchSectionVisible, 'Merch');
         }
       });
     }
@@ -8203,6 +8666,7 @@ try {
       if (!isAdminMode) {
         if (!isMerchSectionVisible || activeItems.length === 0) {
           merchSec.style.display = 'none';
+          if (typeof syncLastVisibleTombstoneSection === 'function') syncLastVisibleTombstoneSection();
           return;
         }
       }
@@ -9192,6 +9656,7 @@ try {
       // Asegurar que la sección Merch esté desplegada para ver el contexto
       const merchSec = document.getElementById('merchSection');
       if (merchSec) {
+        collapseOtherTombstoneSections('merchSection');
         merchSec.style.display = 'block';
         merchSec.classList.remove('is-collapsed');
       }
@@ -9705,8 +10170,12 @@ try {
 
     function toggleMerchSectionGlobalVisibility() {
       isMerchSectionVisible = !isMerchSectionVisible;
+      window.isMerchSectionVisible = isMerchSectionVisible;
       persistMerchLocalCache();
       renderMerchSection();
+      if (typeof syncLastVisibleTombstoneSection === 'function') {
+        syncLastVisibleTombstoneSection();
+      }
     }
 
     function saveMerchChanges() {
@@ -9797,8 +10266,12 @@ try {
       if (window.cartConfig) cartConfig = window.cartConfig;
       if (typeof window.isLiveSectionVisible === 'boolean') isLiveSectionVisible = window.isLiveSectionVisible;
       if (typeof window.liveSectionDescription === 'string') liveSectionDescription = window.liveSectionDescription;
+      if (typeof window.isMusicSectionVisible === 'boolean') isMusicSectionVisible = window.isMusicSectionVisible;
+      if (typeof window.isContactSectionVisible === 'boolean') isContactSectionVisible = window.isContactSectionVisible;
       if (typeof window.isMerchSectionVisible === 'boolean') isMerchSectionVisible = window.isMerchSectionVisible;
       if (typeof window.merchSectionDescription === 'string') merchSectionDescription = window.merchSectionDescription;
+      if (typeof window.isGallerySectionVisible === 'boolean') isGallerySectionVisible = window.isGallerySectionVisible;
+      if (typeof window.isBlogSectionVisible === 'boolean') isBlogSectionVisible = window.isBlogSectionVisible;
       if (typeof window.isGamesSectionVisible === 'boolean') isGamesSectionVisible = window.isGamesSectionVisible;
       if (window.gamesData && typeof window.gamesData === 'object') {
         gamesData = normalizeGamesData(window.gamesData);
@@ -9813,7 +10286,11 @@ try {
       if (typeof populateAdminGallerySelect === 'function') populateAdminGallerySelect();
       if (typeof renderGalleryTabs === 'function') renderGalleryTabs();
       if (typeof renderLiveSection === 'function') renderLiveSection();
+      if (typeof updateMusicVisibilityUI === 'function') updateMusicVisibilityUI();
+      if (typeof updateContactVisibilityUI === 'function') updateContactVisibilityUI();
       if (typeof renderMerchSection === 'function') renderMerchSection();
+      if (typeof updateGalleryVisibilityUI === 'function') updateGalleryVisibilityUI();
+      if (typeof updateBlogVisibilityUI === 'function') updateBlogVisibilityUI();
       if (typeof renderGamesSection === 'function') renderGamesSection();
       if (typeof updateGamesVisibilityUI === 'function') updateGamesVisibilityUI();
       if (typeof window.toggleBuzonVisibility === 'function') window.toggleBuzonVisibility(isBuzonSectionVisible);
@@ -9937,11 +10414,15 @@ try {
           liveButtons: sourceOverride.liveButtons || [],
           isLiveVisible: Boolean(sourceOverride.isLiveVisible),
           liveDesc: String(sourceOverride.liveDesc || ''),
+          isMusicVisible: sourceOverride.isMusicVisible !== undefined ? Boolean(sourceOverride.isMusicVisible) : true,
+          isContactVisible: sourceOverride.isContactVisible !== undefined ? Boolean(sourceOverride.isContactVisible) : true,
           merchItems: sourceOverride.merchItems || [],
           merchCats: sourceOverride.merchCats || [],
           cartCfg: sourceOverride.cartCfg || {},
           isMerchVisible: Boolean(sourceOverride.isMerchVisible),
           merchDesc: String(sourceOverride.merchDesc || ''),
+          isGalleryVisible: sourceOverride.isGalleryVisible !== undefined ? Boolean(sourceOverride.isGalleryVisible) : true,
+          isBlogVisible: sourceOverride.isBlogVisible !== undefined ? Boolean(sourceOverride.isBlogVisible) : true,
           isGamesVisible: sourceOverride.isGamesVisible !== undefined ? Boolean(sourceOverride.isGamesVisible) : true,
           gamesData: normalizeGamesData(sourceOverride.gamesData),
           isBuzonVisible: Boolean(sourceOverride.isBuzonVisible),
@@ -9998,11 +10479,15 @@ try {
         liveButtons: Array.isArray(liveButtonsData) ? liveButtonsData : [],
         isLiveVisible: Boolean(isLiveSectionVisible),
         liveDesc: String(liveSectionDescription || ''),
+        isMusicVisible: Boolean(isMusicSectionVisible),
+        isContactVisible: Boolean(isContactSectionVisible),
         merchItems: Array.isArray(merchItemsData) ? merchItemsData : [],
         merchCats: Array.isArray(merchCategories) ? merchCategories : [],
         cartCfg: cartConfig || {},
         isMerchVisible: Boolean(isMerchSectionVisible),
         merchDesc: String(merchSectionDescription || ''),
+        isGalleryVisible: Boolean(isGallerySectionVisible),
+        isBlogVisible: Boolean(isBlogSectionVisible),
         isGamesVisible: Boolean(isGamesSectionVisible),
         gamesData: currentGamesClone,
         isBuzonVisible: Boolean(isBuzonSectionVisible),
@@ -10021,11 +10506,15 @@ try {
         liveButtons: deepCloneAdminValue(Array.isArray(liveButtonsData) ? liveButtonsData : []),
         isLiveVisible: Boolean(isLiveSectionVisible),
         liveDesc: String(liveSectionDescription || ''),
+        isMusicVisible: Boolean(isMusicSectionVisible),
+        isContactVisible: Boolean(isContactSectionVisible),
         merchItems: deepCloneAdminValue(Array.isArray(merchItemsData) ? merchItemsData : []),
         merchCats: deepCloneAdminValue(Array.isArray(merchCategories) ? merchCategories : []),
         cartCfg: deepCloneAdminValue(cartConfig || {}),
         isMerchVisible: Boolean(isMerchSectionVisible),
         merchDesc: String(merchSectionDescription || ''),
+        isGalleryVisible: Boolean(isGallerySectionVisible),
+        isBlogVisible: Boolean(isBlogSectionVisible),
         isGamesVisible: Boolean(isGamesSectionVisible),
         gamesData: deepCloneAdminValue(gamesData),
         isBuzonVisible: Boolean(isBuzonSectionVisible),
@@ -10102,6 +10591,8 @@ try {
         liveButtonsData = deepCloneAdminValue(baseline.liveButtons);
         isLiveSectionVisible = Boolean(baseline.isLiveVisible);
         liveSectionDescription = String(baseline.liveDesc || '');
+        isMusicSectionVisible = baseline.isMusicVisible !== undefined ? Boolean(baseline.isMusicVisible) : true;
+        isContactSectionVisible = baseline.isContactVisible !== undefined ? Boolean(baseline.isContactVisible) : true;
 
         merchItemsData = deepCloneAdminValue(baseline.merchItems);
         merchCategories = deepCloneAdminValue(baseline.merchCats);
@@ -10109,6 +10600,8 @@ try {
         isMerchSectionVisible = Boolean(baseline.isMerchVisible);
         merchSectionDescription = String(baseline.merchDesc || '');
 
+        isGallerySectionVisible = baseline.isGalleryVisible !== undefined ? Boolean(baseline.isGalleryVisible) : true;
+        isBlogSectionVisible = baseline.isBlogVisible !== undefined ? Boolean(baseline.isBlogVisible) : true;
         isGamesSectionVisible = baseline.isGamesVisible !== undefined ? Boolean(baseline.isGamesVisible) : true;
         gamesData = normalizeGamesData(deepCloneAdminValue(baseline.gamesData));
         isBuzonSectionVisible = Boolean(baseline.isBuzonVisible);
@@ -10119,11 +10612,15 @@ try {
         window.liveButtonsData = liveButtonsData;
         window.isLiveSectionVisible = isLiveSectionVisible;
         window.liveSectionDescription = liveSectionDescription;
+        window.isMusicSectionVisible = isMusicSectionVisible;
+        window.isContactSectionVisible = isContactSectionVisible;
         window.merchItemsData = merchItemsData;
         window.merchCategories = merchCategories;
         window.cartConfig = cartConfig;
         window.isMerchSectionVisible = isMerchSectionVisible;
         window.merchSectionDescription = merchSectionDescription;
+        window.isGallerySectionVisible = isGallerySectionVisible;
+        window.isBlogSectionVisible = isBlogSectionVisible;
         window.isGamesSectionVisible = isGamesSectionVisible;
         window.gamesData = gamesData;
         window.isBuzonSectionVisible = isBuzonSectionVisible;
@@ -10139,6 +10636,10 @@ try {
           localStorage.setItem('blutu_hidden_comments', JSON.stringify(hiddenCommentIds));
           localStorage.setItem('blutu_buzon_visible', String(isBuzonSectionVisible));
           localStorage.setItem('blutu_games_visible', String(isGamesSectionVisible));
+          localStorage.setItem('blutu_music_visible', String(isMusicSectionVisible));
+          localStorage.setItem('blutu_contact_visible', String(isContactSectionVisible));
+          localStorage.setItem('blutu_gallery_visible', String(isGallerySectionVisible));
+          localStorage.setItem('blutu_blog_visible', String(isBlogSectionVisible));
           localStorage.setItem('blutu_games_data', JSON.stringify(gamesData));
           localStorage.setItem('blutu_permanent_posts_vault', JSON.stringify(postsData));
           localStorage.setItem('blutu_live_site_data', JSON.stringify({
@@ -10164,6 +10665,10 @@ try {
             muro: {
               isVisible: isBuzonSectionVisible,
               gamesVisible: isGamesSectionVisible,
+              musicVisible: isMusicSectionVisible,
+              contactVisible: isContactSectionVisible,
+              galleryVisible: isGallerySectionVisible,
+              blogVisible: isBlogSectionVisible,
               hiddenCommentIds: hiddenCommentIds,
               deletedPostIds: Array.from(getDeletedPostIdsSet()).slice(0, 500),
               gamesData: gamesData
@@ -10275,12 +10780,24 @@ try {
       window.cartConfig = cartConfig;
       window.isLiveSectionVisible = isLiveSectionVisible;
       window.liveSectionDescription = liveSectionDescription;
+      window.isMusicSectionVisible = isMusicSectionVisible;
+      window.isContactSectionVisible = isContactSectionVisible;
       window.isMerchSectionVisible = isMerchSectionVisible;
       window.merchSectionDescription = merchSectionDescription;
+      window.isGallerySectionVisible = isGallerySectionVisible;
+      window.isBlogSectionVisible = isBlogSectionVisible;
       window.isGamesSectionVisible = isGamesSectionVisible;
       window.gamesData = gamesData;
       window.isBuzonSectionVisible = isBuzonSectionVisible;
       window.hiddenCommentIds = hiddenCommentIds;
+      try {
+        localStorage.setItem('blutu_music_visible', String(isMusicSectionVisible));
+        localStorage.setItem('blutu_contact_visible', String(isContactSectionVisible));
+        localStorage.setItem('blutu_gallery_visible', String(isGallerySectionVisible));
+        localStorage.setItem('blutu_blog_visible', String(isBlogSectionVisible));
+        localStorage.setItem('blutu_games_visible', String(isGamesSectionVisible));
+        localStorage.setItem('blutu_buzon_visible', String(isBuzonSectionVisible));
+      } catch (e) {}
       persistPostsToLocalVaults();
       persistGamesLocalCache();
 
@@ -10344,17 +10861,25 @@ try {
 
       const banner = document.getElementById('adminModeBanner');
       const liveAdmin = document.getElementById('inlineLiveAdmin');
+      const musicAdmin = document.getElementById('inlineMusicAdmin');
+      const contactAdmin = document.getElementById('inlineContactAdmin');
       const blogAdmin = document.getElementById('inlineBlogAdmin');
       const merchAdmin = document.getElementById('inlineMerchAdmin');
       const galleryAdmin = document.getElementById('inlineGalleryAdmin');
       const gamesAdmin = document.getElementById('inlineGamesAdmin');
       const commentsAdmin = document.getElementById('inlineCommentsAdmin');
       const liveSection = document.getElementById('liveSection');
+      const musicSection = document.getElementById('musicSection');
+      const contactSection = document.getElementById('contactSection');
       const merchSection = document.getElementById('merchSection');
       const gamesSection = document.getElementById('gamesSection');
       const commentsSection = document.getElementById('commentsSection');
       const liveBadge = document.getElementById('liveSectionHiddenBadge');
+      const musicBadge = document.getElementById('musicSectionHiddenBadge');
+      const contactBadge = document.getElementById('contactSectionHiddenBadge');
       const merchBadge = document.getElementById('merchSectionHiddenBadge');
+      const galleryBadge = document.getElementById('gallerySectionHiddenBadge');
+      const blogBadge = document.getElementById('blogSectionHiddenBadge');
       const gamesBadge = document.getElementById('gamesSectionHiddenBadge');
       const buzonBadge = document.getElementById('buzonSectionHiddenBadge');
 
@@ -10362,6 +10887,8 @@ try {
         sessionStorage.setItem('blutu_admin_logged', 'true');
         if (banner) banner.style.display = 'flex';
         if (liveAdmin) liveAdmin.style.display = 'block';
+        if (musicAdmin) musicAdmin.style.display = 'block';
+        if (contactAdmin) contactAdmin.style.display = 'block';
         if (blogAdmin) blogAdmin.style.display = 'block';
         if (merchAdmin) merchAdmin.style.display = 'block';
         if (galleryAdmin) galleryAdmin.style.display = 'block';
@@ -10369,6 +10896,8 @@ try {
         if (commentsAdmin) commentsAdmin.style.display = 'block';
 
         if (liveSection) liveSection.style.display = 'block';
+        if (musicSection) musicSection.style.display = 'block';
+        if (contactSection) contactSection.style.display = 'block';
         if (merchSection) merchSection.style.display = 'block';
         if (typeof showAllMoreSectionsForAdmin === 'function') {
           showAllMoreSectionsForAdmin();
@@ -10391,10 +10920,19 @@ try {
         document.querySelectorAll('.admin-section, .inline-admin-panel details').forEach(sec => sec.removeAttribute('open'));
 
         if (liveBadge) liveBadge.style.display = (isLiveSectionVisible === false) ? 'inline-block' : 'none';
+        if (musicBadge) musicBadge.style.display = (isMusicSectionVisible === false) ? 'inline-block' : 'none';
+        if (contactBadge) contactBadge.style.display = (isContactSectionVisible === false) ? 'inline-block' : 'none';
         if (merchBadge) merchBadge.style.display = (isMerchSectionVisible === false) ? 'inline-block' : 'none';
+        if (galleryBadge) galleryBadge.style.display = (isGallerySectionVisible === false) ? 'inline-block' : 'none';
+        if (blogBadge) blogBadge.style.display = (isBlogSectionVisible === false) ? 'inline-block' : 'none';
         if (gamesBadge) gamesBadge.style.display = (isGamesSectionVisible === false) ? 'inline-block' : 'none';
         if (buzonBadge) buzonBadge.style.display = (isBuzonSectionVisible === false) ? 'inline-block' : 'none';
+        if (typeof updateMusicVisibilityUI === 'function') updateMusicVisibilityUI();
+        if (typeof updateContactVisibilityUI === 'function') updateContactVisibilityUI();
+        if (typeof updateGalleryVisibilityUI === 'function') updateGalleryVisibilityUI();
+        if (typeof updateBlogVisibilityUI === 'function') updateBlogVisibilityUI();
         if (typeof updateGamesVisibilityUI === 'function') updateGamesVisibilityUI();
+        if (typeof window.toggleBuzonVisibility === 'function') window.toggleBuzonVisibility(isBuzonSectionVisible);
 
         const inlineBuzonCheck = document.getElementById('inlineBuzonVisibleCheckbox');
         if (inlineBuzonCheck) inlineBuzonCheck.checked = (isBuzonSectionVisible !== false);
@@ -10418,6 +10956,8 @@ try {
         try { sessionStorage.removeItem('blutu_admin_logged'); } catch (e) {}
         if (banner) banner.style.display = 'none';
         if (liveAdmin) liveAdmin.style.display = 'none';
+        if (musicAdmin) musicAdmin.style.display = 'none';
+        if (contactAdmin) contactAdmin.style.display = 'none';
         if (blogAdmin) blogAdmin.style.display = 'none';
         if (merchAdmin) merchAdmin.style.display = 'none';
         if (galleryAdmin) galleryAdmin.style.display = 'none';
@@ -10441,6 +10981,8 @@ try {
 
         const activeButtons = Array.isArray(liveButtonsData) ? liveButtonsData.filter(b => b.visible !== false) : [];
         if (liveSection) liveSection.style.display = (isLiveSectionVisible !== false && activeButtons.length > 0) ? 'block' : 'none';
+        if (musicSection) musicSection.style.display = (isMusicSectionVisible !== false) ? 'block' : 'none';
+        if (contactSection) contactSection.style.display = (isContactSectionVisible !== false) ? 'block' : 'none';
 
         const activeMerch = Array.isArray(merchItemsData) ? merchItemsData.filter(item => item.visible !== false) : [];
         if (merchSection) merchSection.style.display = (isMerchSectionVisible !== false && activeMerch.length > 0) ? 'block' : 'none';
@@ -10453,9 +10995,17 @@ try {
         }
 
         if (liveBadge) liveBadge.style.display = 'none';
+        if (musicBadge) musicBadge.style.display = 'none';
+        if (contactBadge) contactBadge.style.display = 'none';
         if (merchBadge) merchBadge.style.display = 'none';
+        if (galleryBadge) galleryBadge.style.display = 'none';
+        if (blogBadge) blogBadge.style.display = 'none';
         if (gamesBadge) gamesBadge.style.display = 'none';
         if (buzonBadge) buzonBadge.style.display = 'none';
+        if (typeof updateMusicVisibilityUI === 'function') updateMusicVisibilityUI();
+        if (typeof updateContactVisibilityUI === 'function') updateContactVisibilityUI();
+        if (typeof updateGalleryVisibilityUI === 'function') updateGalleryVisibilityUI();
+        if (typeof updateBlogVisibilityUI === 'function') updateBlogVisibilityUI();
         if (typeof updateGamesVisibilityUI === 'function') updateGamesVisibilityUI();
 
         if (typeof renderGalleryTabs === 'function') renderGalleryTabs(true);
@@ -10630,7 +11180,11 @@ try {
         if (moreSection) moreSection.classList.add("more-hidden-section");
         ["gallerySection", "blogSection", "muchMoreSection"].forEach((id) => {
           const sec = document.getElementById(id);
-          if (sec) sec.classList.remove("more-hidden-section");
+          if (!sec) return;
+          if (id === "gallerySection" && isGallerySectionVisible === false) return;
+          if (id === "blogSection" && isBlogSectionVisible === false) return;
+          if (id === "muchMoreSection" && isGamesSectionVisible === false && isBuzonSectionVisible === false) return;
+          sec.classList.remove("more-hidden-section");
         });
         if (wasMuchMoreRevealedBeforeExport) {
           hasRevealedMuchMoreSections = true;
@@ -10688,6 +11242,10 @@ try {
         muro: {
           isVisible: isBuzonSectionVisible,
           gamesVisible: isGamesSectionVisible,
+          musicVisible: isMusicSectionVisible,
+          contactVisible: isContactSectionVisible,
+          galleryVisible: isGallerySectionVisible,
+          blogVisible: isBlogSectionVisible,
           hiddenCommentIds: hiddenCommentIds,
           gamesData: gamesData
         }
@@ -12008,7 +12566,173 @@ try {
       });
     })();
 
-    // CONTROL DE SECCIONES DESPLEGABLES (En Vivo, Música, Contacto, Merch, 👁️, Pensamientos)
+    const sectionCollapseOpenTimers = {};
+    const sectionTransitionTimers = {};
+
+    function prefersReducedMotionSections() {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function clearSectionTransition(sec) {
+      if (!sec) return;
+      const id = sec.id || '';
+      if (id && sectionTransitionTimers[id]) {
+        clearTimeout(sectionTransitionTimers[id]);
+        delete sectionTransitionTimers[id];
+      }
+      const body = sec.querySelector(':scope > .collapsible-body');
+      if (body) {
+        body.classList.remove('is-collapse-transitioning');
+        body.style.height = '';
+        body.style.opacity = '';
+        body.style.transform = '';
+        if (Object.prototype.hasOwnProperty.call(body.dataset, 'origInlineMarginTop')) {
+          body.style.marginTop = body.dataset.origInlineMarginTop;
+        }
+        if (Object.prototype.hasOwnProperty.call(body.dataset, 'origInlineMarginBottom')) {
+          body.style.marginBottom = body.dataset.origInlineMarginBottom;
+        }
+      }
+    }
+
+    function collapseTombstoneSectionSmooth(sec, immediate = false) {
+      if (!sec) return;
+      clearSectionTransition(sec);
+      delete sec.dataset.animatingCollapse;
+      if (sec.classList.contains('is-collapsed')) return;
+
+      const body = sec.querySelector(':scope > .collapsible-body');
+      if (!body || immediate || prefersReducedMotionSections()) {
+        sec.classList.add('is-collapsed');
+        return;
+      }
+
+      const startHeight = body.getBoundingClientRect().height;
+      if (startHeight <= 1) {
+        sec.classList.add('is-collapsed');
+        return;
+      }
+
+      if (!Object.prototype.hasOwnProperty.call(body.dataset, 'origInlineMarginTop')) {
+        body.dataset.origInlineMarginTop = body.style.marginTop || '';
+      }
+      if (!Object.prototype.hasOwnProperty.call(body.dataset, 'origInlineMarginBottom')) {
+        body.dataset.origInlineMarginBottom = body.style.marginBottom || '';
+      }
+
+      body.classList.remove('is-collapse-transitioning');
+      body.style.height = startHeight + 'px';
+      body.style.opacity = '1';
+      body.style.transform = 'translate3d(0, 0, 0)';
+      void body.offsetHeight;
+
+      body.classList.add('is-collapse-transitioning');
+      body.style.height = '0px';
+      body.style.marginTop = '0px';
+      body.style.marginBottom = '0px';
+      body.style.opacity = '0';
+      body.style.transform = 'translate3d(0, -6px, 0)';
+
+      const finishClose = () => {
+        if (sec.id) delete sectionTransitionTimers[sec.id];
+        sec.classList.add('is-collapsed');
+        clearSectionTransition(sec);
+      };
+
+      if (sec.id) {
+        sectionTransitionTimers[sec.id] = setTimeout(finishClose, 330);
+      } else {
+        setTimeout(finishClose, 330);
+      }
+    }
+
+    function expandTombstoneSectionSmooth(panel, prepareContentFn = null) {
+      if (!panel) return;
+      clearSectionTransition(panel);
+
+      const body = panel.querySelector(':scope > .collapsible-body');
+      panel.classList.remove('is-collapsed');
+
+      if (typeof prepareContentFn === 'function') {
+        prepareContentFn();
+      }
+
+      if (!body || prefersReducedMotionSections()) {
+        return;
+      }
+
+      if (!Object.prototype.hasOwnProperty.call(body.dataset, 'origInlineMarginTop')) {
+        body.dataset.origInlineMarginTop = body.style.marginTop || '';
+      }
+      if (!Object.prototype.hasOwnProperty.call(body.dataset, 'origInlineMarginBottom')) {
+        body.dataset.origInlineMarginBottom = body.style.marginBottom || '';
+      }
+
+      const targetMarginTop = body.dataset.origInlineMarginTop || '';
+      const targetMarginBottom = body.dataset.origInlineMarginBottom || '';
+      body.style.height = 'auto';
+      body.style.marginTop = targetMarginTop;
+      body.style.marginBottom = targetMarginBottom;
+      const targetHeight = body.scrollHeight;
+
+      if (targetHeight <= 1) {
+        body.style.height = '';
+        return;
+      }
+
+      body.classList.remove('is-collapse-transitioning');
+      body.style.height = '0px';
+      body.style.marginTop = '0px';
+      body.style.marginBottom = '0px';
+      body.style.opacity = '0';
+      body.style.transform = 'translate3d(0, -6px, 0)';
+      void body.offsetHeight;
+
+      body.classList.add('is-collapse-transitioning');
+      body.style.height = targetHeight + 'px';
+      body.style.marginTop = targetMarginTop;
+      body.style.marginBottom = targetMarginBottom;
+      body.style.opacity = '1';
+      body.style.transform = 'translate3d(0, 0, 0)';
+
+      const finishOpen = () => {
+        if (panel.id) delete sectionTransitionTimers[panel.id];
+        clearSectionTransition(panel);
+      };
+
+      if (panel.id) {
+        sectionTransitionTimers[panel.id] = setTimeout(finishOpen, 340);
+      } else {
+        setTimeout(finishOpen, 340);
+      }
+    }
+
+    function clearPendingSectionOpenTimers(exceptSectionId = '') {
+      Object.keys(sectionCollapseOpenTimers).forEach(id => {
+        if (id === exceptSectionId) return;
+        if (sectionCollapseOpenTimers[id]) {
+          clearTimeout(sectionCollapseOpenTimers[id]);
+          delete sectionCollapseOpenTimers[id];
+        }
+        const pendingPanel = document.getElementById(id);
+        if (pendingPanel) {
+          delete pendingPanel.dataset.animatingCollapse;
+        }
+      });
+    }
+
+    function collapseOtherTombstoneSections(exceptSectionId = '', smooth = false) {
+      clearPendingSectionOpenTimers(exceptSectionId);
+      const tombstone = document.getElementById('masterTombstone');
+      if (!tombstone) return;
+      tombstone.querySelectorAll('.tombstone-section:not(.more-trigger-section)').forEach(sec => {
+        if (sec.id && sec.id === exceptSectionId) return;
+        collapseTombstoneSectionSmooth(sec, !smooth);
+      });
+    }
+    window.collapseOtherTombstoneSections = collapseOtherTombstoneSections;
+
+    // CONTROL DE SECCIONES DESPLEGABLES (En Vivo, Música, Contacto, Merch, 👁️, Pensamientos — solo 1 abierta a la vez)
     function toggleSectionCollapse(sectionId) {
       const panel = document.getElementById(sectionId);
       if (!panel) return;
@@ -12019,7 +12743,8 @@ try {
       const isCurrentlyCollapsed = panel.classList.contains('is-collapsed');
 
       if (isCurrentlyCollapsed) {
-        // Al desplegar: no se abre inmediatamente, reproduce la animación de cruces y resplandor con la forma y color de la sección por 0.5 segundos
+        // Cancelar cualquier apertura pendiente en otra sección si se cambió rápido de sección
+        clearPendingSectionOpenTimers(sectionId);
         panel.dataset.animatingCollapse = 'true';
 
         let animColor = '#8CA2E6';
@@ -12031,41 +12756,81 @@ try {
           animColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-light').trim() || '#8CA2E6';
         }
 
-        if (typeof triggerGreekCrossAnimation === 'function') {
-          triggerGreekCrossAnimation(panel, animColor, 500);
+        const tombstone = document.getElementById('masterTombstone');
+        const otherOpenSecs = tombstone
+          ? Array.from(tombstone.querySelectorAll('.tombstone-section:not(.more-trigger-section)'))
+              .filter(sec => sec.id !== sectionId && !sec.classList.contains('is-collapsed'))
+          : [];
+
+        // Calcular si alguna sección abierta arriba empujaría esta cabecera fuera de pantalla al cerrarse
+        let openAboveHeight = 0;
+        otherOpenSecs.forEach(sec => {
+          if (sec.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) {
+            const b = sec.querySelector(':scope > .collapsible-body');
+            openAboveHeight += b ? b.getBoundingClientRect().height : 0;
+          }
+        });
+        const panelTopNow = panel.getBoundingClientRect().top;
+        const canFoldOtherConcurrently = otherOpenSecs.length > 0 && openAboveHeight <= Math.max(0, panelTopNow - 24);
+
+        if (canFoldOtherConcurrently) {
+          otherOpenSecs.forEach(sec => collapseTombstoneSectionSmooth(sec, false));
         }
 
-        setTimeout(() => {
-          panel.classList.remove('is-collapsed');
-          delete panel.dataset.animatingCollapse;
+        if (typeof triggerGreekCrossAnimation === 'function') {
+          triggerGreekCrossAnimation(panel, animColor, canFoldOtherConcurrently ? 360 : 420);
+        }
 
+        const prepareSectionBeforeMeasure = () => {
           if (sectionId === 'gallerySection' && typeof updateCarousel === 'function') {
-            setTimeout(() => updateCarousel(), 80);
+            updateCarousel();
           }
           if (sectionId === 'blogSection') {
-            setTimeout(() => {
-              if (typeof updateBlogTrackPosition === 'function') {
-                updateBlogTrackPosition();
-              }
-              document.querySelectorAll('#blogSliderTrack img.blog-thumb-cropped').forEach(syncBlogCroppedThumbCover);
-            }, 80);
+            if (typeof updateBlogTrackPosition === 'function') {
+              updateBlogTrackPosition();
+            }
+            document.querySelectorAll('#blogSliderTrack img.blog-thumb-cropped').forEach(syncBlogCroppedThumbCover);
           }
           if (sectionId === 'merchSection' && typeof renderMerchSection === 'function') {
             const mContainer = document.getElementById('merchContainer');
             const needsMerchRender = !mContainer || !mContainer.children.length || lastRenderedMerchPerPage !== getMerchItemsPerPage();
             if (needsMerchRender) {
-              setTimeout(() => renderMerchSection(), 80);
+              renderMerchSection();
             }
           }
           if (sectionId === 'gamesSection') {
-            setTimeout(() => {
-              document.querySelectorAll('#gamesCardsContainer img.blog-thumb-cropped').forEach(syncBlogCroppedThumbCover);
-            }, 80);
+            document.querySelectorAll('#gamesCardsContainer img.blog-thumb-cropped').forEach(syncBlogCroppedThumbCover);
           }
-        }, 500);
+        };
+
+        const openDelayMs = canFoldOtherConcurrently ? 320 : 400;
+        sectionCollapseOpenTimers[sectionId] = setTimeout(() => {
+          delete sectionCollapseOpenTimers[sectionId];
+          delete panel.dataset.animatingCollapse;
+
+          const prevTop = panel.getBoundingClientRect().top;
+          if (!canFoldOtherConcurrently) {
+            collapseOtherTombstoneSections(sectionId, false);
+          } else {
+            clearPendingSectionOpenTimers(sectionId);
+          }
+
+          expandTombstoneSectionSmooth(panel, prepareSectionBeforeMeasure);
+
+          const nextTop = panel.getBoundingClientRect().top;
+          const deltaY = nextTop - prevTop;
+          if (Math.abs(deltaY) > 2) {
+            window.scrollBy({ top: deltaY, left: 0, behavior: 'auto' });
+          }
+        }, openDelayMs);
       } else {
-        // Al plegar: se contrae
-        panel.classList.add('is-collapsed');
+        // Al plegar manualmente: se contrae suavemente
+        if (sectionCollapseOpenTimers[sectionId]) {
+          clearTimeout(sectionCollapseOpenTimers[sectionId]);
+          delete sectionCollapseOpenTimers[sectionId];
+        }
+        delete panel.dataset.animatingCollapse;
+        collapseTombstoneSectionSmooth(panel, false);
       }
     }
     window.toggleSectionCollapse = toggleSectionCollapse;
@@ -12098,6 +12863,7 @@ try {
 
     function resetMoreSectionsForVisitor() {
       clearMoreRevealTimers();
+      clearPendingSectionOpenTimers();
       isRevealingMoreSections = false;
       isRevealingMuchMoreSections = false;
       hasRevealedMoreSections = false;
@@ -12105,19 +12871,39 @@ try {
       hasRevealedMuchMoreSections = false;
       window.hasRevealedMuchMoreSections = false;
 
+      const hasAnyMoreChild =
+        (isGallerySectionVisible !== false) ||
+        (isBlogSectionVisible !== false) ||
+        (isGamesSectionVisible !== false) ||
+        (isBuzonSectionVisible !== false);
+
       const moreSection = document.getElementById('moreSection');
       if (moreSection) {
-        moreSection.classList.remove('more-hidden-section', 'more-section-vanishing');
-        moreSection.classList.add('is-collapsed');
-        moreSection.style.display = '';
+        if (hasAnyMoreChild) {
+          moreSection.classList.remove('more-hidden-section', 'more-section-vanishing');
+          moreSection.classList.add('is-collapsed');
+          moreSection.style.display = '';
+        } else {
+          moreSection.classList.add('more-hidden-section');
+          moreSection.classList.remove('more-section-vanishing');
+          moreSection.style.display = 'none';
+        }
       }
+
+      const hiddenBySectionId = {
+        gallerySection: isGallerySectionVisible === false,
+        blogSection: isBlogSectionVisible === false,
+        muchMoreSection: (isGamesSectionVisible === false) && (isBuzonSectionVisible === false),
+        gamesSection: isGamesSectionVisible === false,
+        commentsSection: isBuzonSectionVisible === false
+      };
 
       ['gallerySection', 'blogSection', 'muchMoreSection', 'gamesSection', 'commentsSection'].forEach(id => {
         const panel = document.getElementById(id);
         if (!panel) return;
         panel.classList.add('is-collapsed', 'more-hidden-section');
         panel.classList.remove('more-sequential-reveal', 'more-section-vanishing');
-        panel.style.display = '';
+        panel.style.display = hiddenBySectionId[id] ? 'none' : '';
         delete panel.dataset.animatingCollapse;
       });
 
@@ -12177,7 +12963,13 @@ try {
         window.hasRevealedMoreSections = true;
         isRevealingMoreSections = false;
 
-        const targetIds = ['gallerySection', 'blogSection'];
+        const targetIds = [];
+        if (typeof isGallerySectionVisible === 'undefined' || isGallerySectionVisible !== false) {
+          targetIds.push('gallerySection');
+        }
+        if (typeof isBlogSectionVisible === 'undefined' || isBlogSectionVisible !== false) {
+          targetIds.push('blogSection');
+        }
         const hasAnyMuchMoreVisible = (typeof isGamesSectionVisible === 'undefined' || isGamesSectionVisible !== false) ||
           (typeof isBuzonSectionVisible === 'undefined' || isBuzonSectionVisible !== false);
         if (hasAnyMuchMoreVisible) {
@@ -12291,6 +13083,183 @@ try {
     }
     window.syncMuchMoreTriggerForVisitor = syncMuchMoreTriggerForVisitor;
 
+    function syncMoreAndMuchMoreTriggersForVisitor() {
+      if (isAdminMode) return;
+      const hasAnyMuchMoreChild = (isGamesSectionVisible !== false) || (isBuzonSectionVisible !== false);
+      const hasAnyMoreChild = (isGallerySectionVisible !== false) || (isBlogSectionVisible !== false) || hasAnyMuchMoreChild;
+      const moreEl = document.getElementById('moreSection');
+      if (moreEl && !hasRevealedMoreSections) {
+        if (hasAnyMoreChild) {
+          moreEl.classList.remove('more-hidden-section');
+          moreEl.style.display = '';
+        } else {
+          moreEl.classList.add('more-hidden-section');
+          moreEl.style.display = 'none';
+        }
+      }
+      syncMuchMoreTriggerForVisitor();
+    }
+    window.syncMoreAndMuchMoreTriggersForVisitor = syncMoreAndMuchMoreTriggersForVisitor;
+
+    function applySectionVisibilityBtnStyle(btn, isVisible, sectionLabel) {
+      if (!btn) return;
+      if (isAdminMode) {
+        btn.style.display = 'inline-flex';
+        if (isVisible) {
+          btn.innerHTML = '👁️‍🗨️ Visible';
+          btn.style.background = 'rgba(50, 180, 80, 0.2)';
+          btn.style.borderColor = '#32b450';
+          btn.style.color = '#80ff9f';
+          btn.title = `Visible para visitantes — haz clic para ocultar ${sectionLabel}`;
+        } else {
+          btn.innerHTML = '🙈 Oculto';
+          btn.style.background = 'rgba(200, 150, 50, 0.25)';
+          btn.style.borderColor = '#ffd280';
+          btn.style.color = '#ffd280';
+          btn.title = `Oculta para visitantes — haz clic para mostrar ${sectionLabel}`;
+        }
+      } else {
+        btn.style.display = 'none';
+      }
+    }
+    window.applySectionVisibilityBtnStyle = applySectionVisibilityBtnStyle;
+
+    function updateMusicVisibilityUI() {
+      const isCurrentAdmin = Boolean(isAdminMode);
+      const badge = document.getElementById('musicSectionHiddenBadge');
+      if (badge) {
+        badge.style.display = (isCurrentAdmin && !isMusicSectionVisible) ? 'inline-block' : 'none';
+      }
+      document.querySelectorAll('.toggle-music-section-btn').forEach(btn => {
+        applySectionVisibilityBtnStyle(btn, isMusicSectionVisible, 'Música');
+      });
+      const sec = document.getElementById('musicSection');
+      if (sec) {
+        sec.style.display = (isCurrentAdmin || isMusicSectionVisible) ? 'block' : 'none';
+      }
+      if (typeof syncLastVisibleTombstoneSection === 'function') {
+        syncLastVisibleTombstoneSection();
+      }
+    }
+    window.updateMusicVisibilityUI = updateMusicVisibilityUI;
+
+    function toggleMusicSectionVisibility(forceVisible) {
+      isMusicSectionVisible = (typeof forceVisible === 'boolean') ? forceVisible : !isMusicSectionVisible;
+      window.isMusicSectionVisible = isMusicSectionVisible;
+      try { localStorage.setItem('blutu_music_visible', String(isMusicSectionVisible)); } catch (e) {}
+      updateMusicVisibilityUI();
+    }
+    window.toggleMusicSectionVisibility = toggleMusicSectionVisibility;
+
+    function updateContactVisibilityUI() {
+      const isCurrentAdmin = Boolean(isAdminMode);
+      const badge = document.getElementById('contactSectionHiddenBadge');
+      if (badge) {
+        badge.style.display = (isCurrentAdmin && !isContactSectionVisible) ? 'inline-block' : 'none';
+      }
+      document.querySelectorAll('.toggle-contact-section-btn').forEach(btn => {
+        applySectionVisibilityBtnStyle(btn, isContactSectionVisible, 'Redes y contacto');
+      });
+      const sec = document.getElementById('contactSection');
+      if (sec) {
+        sec.style.display = (isCurrentAdmin || isContactSectionVisible) ? 'block' : 'none';
+      }
+      if (typeof syncLastVisibleTombstoneSection === 'function') {
+        syncLastVisibleTombstoneSection();
+      }
+    }
+    window.updateContactVisibilityUI = updateContactVisibilityUI;
+
+    function toggleContactSectionVisibility(forceVisible) {
+      isContactSectionVisible = (typeof forceVisible === 'boolean') ? forceVisible : !isContactSectionVisible;
+      window.isContactSectionVisible = isContactSectionVisible;
+      try { localStorage.setItem('blutu_contact_visible', String(isContactSectionVisible)); } catch (e) {}
+      updateContactVisibilityUI();
+    }
+    window.toggleContactSectionVisibility = toggleContactSectionVisibility;
+
+    function updateGalleryVisibilityUI() {
+      const isCurrentAdmin = Boolean(isAdminMode);
+      const badge = document.getElementById('gallerySectionHiddenBadge');
+      if (badge) {
+        badge.style.display = (isCurrentAdmin && !isGallerySectionVisible) ? 'inline-block' : 'none';
+      }
+      document.querySelectorAll('.toggle-gallery-section-btn').forEach(btn => {
+        applySectionVisibilityBtnStyle(btn, isGallerySectionVisible, 'Galerías');
+      });
+      const sec = document.getElementById('gallerySection');
+      if (sec) {
+        if (isCurrentAdmin) {
+          sec.classList.remove('more-hidden-section');
+          sec.style.display = 'block';
+        } else if (hasRevealedMoreSections) {
+          if (isGallerySectionVisible) {
+            sec.classList.remove('more-hidden-section');
+            sec.style.display = 'block';
+          } else {
+            sec.style.display = 'none';
+          }
+        } else {
+          sec.classList.add('more-hidden-section');
+          sec.style.display = isGallerySectionVisible ? '' : 'none';
+        }
+      }
+      syncMoreAndMuchMoreTriggersForVisitor();
+      if (typeof syncLastVisibleTombstoneSection === 'function') {
+        syncLastVisibleTombstoneSection();
+      }
+    }
+    window.updateGalleryVisibilityUI = updateGalleryVisibilityUI;
+
+    function toggleGallerySectionVisibility(forceVisible) {
+      isGallerySectionVisible = (typeof forceVisible === 'boolean') ? forceVisible : !isGallerySectionVisible;
+      window.isGallerySectionVisible = isGallerySectionVisible;
+      try { localStorage.setItem('blutu_gallery_visible', String(isGallerySectionVisible)); } catch (e) {}
+      updateGalleryVisibilityUI();
+    }
+    window.toggleGallerySectionVisibility = toggleGallerySectionVisibility;
+
+    function updateBlogVisibilityUI() {
+      const isCurrentAdmin = Boolean(isAdminMode);
+      const badge = document.getElementById('blogSectionHiddenBadge');
+      if (badge) {
+        badge.style.display = (isCurrentAdmin && !isBlogSectionVisible) ? 'inline-block' : 'none';
+      }
+      document.querySelectorAll('.toggle-blog-section-btn').forEach(btn => {
+        applySectionVisibilityBtnStyle(btn, isBlogSectionVisible, 'Pensamientos');
+      });
+      const sec = document.getElementById('blogSection');
+      if (sec) {
+        if (isCurrentAdmin) {
+          sec.classList.remove('more-hidden-section');
+          sec.style.display = 'block';
+        } else if (hasRevealedMoreSections) {
+          if (isBlogSectionVisible) {
+            sec.classList.remove('more-hidden-section');
+            sec.style.display = 'block';
+          } else {
+            sec.style.display = 'none';
+          }
+        } else {
+          sec.classList.add('more-hidden-section');
+          sec.style.display = isBlogSectionVisible ? '' : 'none';
+        }
+      }
+      syncMoreAndMuchMoreTriggersForVisitor();
+      if (typeof syncLastVisibleTombstoneSection === 'function') {
+        syncLastVisibleTombstoneSection();
+      }
+    }
+    window.updateBlogVisibilityUI = updateBlogVisibilityUI;
+
+    function toggleBlogSectionVisibility(forceVisible) {
+      isBlogSectionVisible = (typeof forceVisible === 'boolean') ? forceVisible : !isBlogSectionVisible;
+      window.isBlogSectionVisible = isBlogSectionVisible;
+      try { localStorage.setItem('blutu_blog_visible', String(isBlogSectionVisible)); } catch (e) {}
+      updateBlogVisibilityUI();
+    }
+    window.toggleBlogSectionVisibility = toggleBlogSectionVisibility;
+
     function updateGamesVisibilityUI() {
       const isCurrentAdmin = Boolean(isAdminMode);
       const gamesBadge = document.getElementById('gamesSectionHiddenBadge');
@@ -12298,27 +13267,8 @@ try {
         gamesBadge.style.display = (isCurrentAdmin && !isGamesSectionVisible) ? 'inline-block' : 'none';
       }
 
-      const quickBtn = document.getElementById('headerQuickToggleGamesBtn');
       document.querySelectorAll('.toggle-games-section-btn').forEach(btn => {
-        const isHeaderQuick = btn === quickBtn;
-        if (isCurrentAdmin) {
-          btn.style.display = 'inline-flex';
-          if (isGamesSectionVisible) {
-            btn.innerHTML = isHeaderQuick ? '🙈 Ocultar' : '🙈 Ocultar sección';
-            btn.style.background = 'rgba(50, 180, 80, 0.2)';
-            btn.style.borderColor = '#32b450';
-            btn.style.color = '#80ff9f';
-            btn.title = 'Visible para visitantes — haz clic para ocultar la sección Juegos';
-          } else {
-            btn.innerHTML = isHeaderQuick ? '👁️ Mostrar' : '👁️ Mostrar sección';
-            btn.style.background = 'rgba(200, 150, 50, 0.25)';
-            btn.style.borderColor = '#ffd280';
-            btn.style.color = '#ffd280';
-            btn.title = 'Oculta para visitantes — haz clic para mostrar la sección Juegos';
-          }
-        } else {
-          btn.style.display = 'none';
-        }
+        applySectionVisibilityBtnStyle(btn, isGamesSectionVisible, 'Juegos');
       });
 
       const gamesSection = document.getElementById('gamesSection');
@@ -12339,7 +13289,7 @@ try {
         }
       }
 
-      syncMuchMoreTriggerForVisitor();
+      syncMoreAndMuchMoreTriggersForVisitor();
       if (typeof syncLastVisibleTombstoneSection === 'function') {
         syncLastVisibleTombstoneSection();
       }
@@ -12369,6 +13319,10 @@ try {
           ...(parsed.muro || {}),
           isVisible: isBuzonSectionVisible,
           gamesVisible: isGamesSectionVisible,
+          musicVisible: isMusicSectionVisible,
+          contactVisible: isContactSectionVisible,
+          galleryVisible: isGallerySectionVisible,
+          blogVisible: isBlogSectionVisible,
           hiddenCommentIds: hiddenCommentIds,
           gamesData: gamesData
         };
@@ -12431,6 +13385,7 @@ Object.assign(window, {
   reconcileAndMergePosts,
   preloadEasterEggModule,
   ensureGamesEngineLoaded,
+  ensureGameRecordsLoaded,
   destroyActiveMiniGame,
   launchMiniGameFromBlog,
   exitMiniGameVolver,
@@ -12487,6 +13442,8 @@ Object.assign(window, {
   triggerGameBlogOpen,
   collectAvailableSiteGalleryImagesForPicker,
   renderGameBlogBottomControlsHTML,
+  insertInlineGameBtnBlock,
+  removeInlineGameBtnBlock,
   toggleMemoramaVsPcDifficultyRow,
   openGameBlogModal,
   updateGameButtonColorLive,
@@ -12784,6 +13741,16 @@ Object.assign(window, {
   revealMoreSections,
   revealMuchMoreSections,
   syncMuchMoreTriggerForVisitor,
+  syncMoreAndMuchMoreTriggersForVisitor,
+  applySectionVisibilityBtnStyle,
+  updateMusicVisibilityUI,
+  toggleMusicSectionVisibility,
+  updateContactVisibilityUI,
+  toggleContactSectionVisibility,
+  updateGalleryVisibilityUI,
+  toggleGallerySectionVisibility,
+  updateBlogVisibilityUI,
+  toggleBlogSectionVisibility,
   updateGamesVisibilityUI,
   toggleGamesSectionVisibility,
   initCollapsibleSections,

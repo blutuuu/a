@@ -1,5 +1,5 @@
 /* Blutu — Datos Iniciales por Defecto y Esquemas de Juegos */
-export const BLUTU_BUILD_TIMESTAMP = 1793160000000;
+export const BLUTU_BUILD_TIMESTAMP = 1794200000000;
 
     /* BASE DE DATOS DE PUBLICACIONES DE BLOG */
     export const DEFAULT_POSTS_DATA = [
@@ -297,6 +297,17 @@ export function cloneSiteDefault(val) {
             imageFit: 'cover-center',
             imageAura: '',
             content: 'Sigue los números del 1 al 36 en orden ascendente antes de que se agoten los 40 segundos.'
+          },
+          wordhunt: {
+            id: 'game_blog_wordhunt',
+            title: 'Sopa',
+            dateIso: '2026-08-01',
+            date: '1 de agosto, 2026',
+            image: defaultPairs[2] || '',
+            imageCaption: '',
+            imageFit: 'cover-center',
+            imageAura: '',
+            content: 'Encuentra la única palabra bien escrita en la cuadrícula de 7×7 antes de que pasen 10 segundos. Elige entre Mismas letras (de 7 a 3 letras) o 5 palabras (de 3 a 7 letras).'
           }
         },
         memorama: {
@@ -317,6 +328,12 @@ export function cloneSiteDefault(val) {
           retryBtnColor: '#4a63ab',
           finishBtnColor: '#41599f',
           backBtnColor: '#1f2b4d'
+        },
+        wordHunt: {
+          repeatedBtnColor: '#5a74bf',
+          decoysBtnColor: '#364d8f',
+          retryBtnColor: '#4a63ab',
+          backBtnColor: '#1f2b4d'
         }
       };
     }
@@ -330,7 +347,7 @@ export function cloneSiteDefault(val) {
       }
 
       if (raw.blogs && typeof raw.blogs === 'object') {
-        ['why', 'memorama', 'sixbysix'].forEach(k => {
+        ['why', 'memorama', 'sixbysix', 'wordhunt'].forEach(k => {
           const src = raw.blogs[k];
           if (src && typeof src === 'object') {
             base.blogs[k] = {
@@ -383,6 +400,17 @@ export function cloneSiteDefault(val) {
         if (typeof raw.sixBySix.retryBtnColor === 'string' && raw.sixBySix.retryBtnColor.trim()) base.sixBySix.retryBtnColor = raw.sixBySix.retryBtnColor.trim();
         if (typeof raw.sixBySix.finishBtnColor === 'string' && raw.sixBySix.finishBtnColor.trim()) base.sixBySix.finishBtnColor = raw.sixBySix.finishBtnColor.trim();
         if (typeof raw.sixBySix.backBtnColor === 'string' && raw.sixBySix.backBtnColor.trim()) base.sixBySix.backBtnColor = raw.sixBySix.backBtnColor.trim();
+      }
+
+      if (raw.wordHunt && typeof raw.wordHunt === 'object') {
+        if (typeof raw.wordHunt.repeatedBtnColor === 'string' && raw.wordHunt.repeatedBtnColor.trim()) {
+          base.wordHunt.repeatedBtnColor = raw.wordHunt.repeatedBtnColor.trim();
+        } else if (typeof raw.wordHunt.playBtnColor === 'string' && raw.wordHunt.playBtnColor.trim()) {
+          base.wordHunt.repeatedBtnColor = raw.wordHunt.playBtnColor.trim();
+        }
+        if (typeof raw.wordHunt.decoysBtnColor === 'string' && raw.wordHunt.decoysBtnColor.trim()) base.wordHunt.decoysBtnColor = raw.wordHunt.decoysBtnColor.trim();
+        if (typeof raw.wordHunt.retryBtnColor === 'string' && raw.wordHunt.retryBtnColor.trim()) base.wordHunt.retryBtnColor = raw.wordHunt.retryBtnColor.trim();
+        if (typeof raw.wordHunt.backBtnColor === 'string' && raw.wordHunt.backBtnColor.trim()) base.wordHunt.backBtnColor = raw.wordHunt.backBtnColor.trim();
       }
 
       return base;

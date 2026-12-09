@@ -170,6 +170,52 @@
         }
       },
       "required": ["posts", "updatedAt"]
+    },
+    "GameRecord": {
+      "title": "GameRecord",
+      "description": "Récord vigente de un modo específico de juego con nombre del mejor jugador y puntaje",
+      "type": "object",
+      "properties": {
+        "modeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "enum": [
+            "memorama_solo",
+            "memorama_vspc_easy",
+            "memorama_vspc_hard",
+            "sixbysix_easy",
+            "wordhunt_repeated",
+            "wordhunt_decoys"
+          ],
+          "description": "Identificador único del modo de juego"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Nombre del jugador que posee el récord"
+        },
+        "primaryScore": {
+          "type": "integer",
+          "description": "Puntaje principal numérico según el modo (nivel, parejas o casillas)"
+        },
+        "timeMs": {
+          "type": "integer",
+          "description": "Tiempo en milisegundos empleado como métrica principal o desempate"
+        },
+        "displayScore": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Texto legible de la marca alcanzada"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Marca de tiempo del servidor cuando se registró el récord"
+        }
+      },
+      "required": ["modeId", "playerName", "primaryScore", "timeMs", "displayScore", "updatedAt"]
     }
   },
   "firestore": {
@@ -196,6 +242,12 @@
         "$ref": "#/entities/BlogBackup"
       },
       "description": "Respaldo consolidado de publicaciones accesible únicamente por administradores"
+    },
+    "/game_records/{modeId}": {
+      "schema": {
+        "$ref": "#/entities/GameRecord"
+      },
+      "description": "Récord vigente por modo de juego consultado bajo demanda y actualizable únicamente al superar la marca previa"
     }
   }
 }

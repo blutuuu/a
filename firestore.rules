@@ -99,6 +99,61 @@ service cloud.firestore {
         (!('lastPostSaved' in data) || (data.lastPostSaved is string && data.lastPostSaved.size() <= 128));
     }
 
+    function isValidGameModeId(modeId) {
+      return modeId in [
+        'memorama_solo',
+        'memorama_vspc_easy',
+        'memorama_vspc_hard',
+        'sixbysix_easy',
+        'wordhunt_repeated',
+        'wordhunt_decoys'
+      ];
+    }
+
+    function isValidGameRecordScoreBounds(modeId, primaryScore, timeMs) {
+      return (
+        (modeId == 'memorama_solo' && primaryScore == 10 && timeMs >= 2000 && timeMs <= 3600000) ||
+        ((modeId == 'memorama_vspc_easy' || modeId == 'memorama_vspc_hard') && primaryScore >= 6 && primaryScore <= 10 && timeMs >= 2000 && timeMs <= 3600000) ||
+        (modeId == 'sixbysix_easy' && primaryScore >= 1 && primaryScore <= 36 && timeMs >= (primaryScore == 36 ? 3000 : 0) && timeMs <= 40000) ||
+        ((modeId == 'wordhunt_repeated' || modeId == 'wordhunt_decoys') && primaryScore >= 2 && primaryScore <= 500 && timeMs >= 0 && timeMs <= 3600000)
+      );
+    }
+
+    function isValidGameRecord(data, modeId) {
+      return data.keys().hasAll(['modeId', 'playerName', 'primaryScore', 'timeMs', 'displayScore', 'updatedAt']) &&
+        data.keys().hasOnly(['modeId', 'playerName', 'primaryScore', 'timeMs', 'displayScore', 'updatedAt']) &&
+        data.modeId is string &&
+        data.modeId.size() >= 1 &&
+        data.modeId.size() <= 32 &&
+        data.modeId == modeId &&
+        data.playerName is string &&
+        data.playerName.size() >= 1 &&
+        data.playerName.size() <= 24 &&
+        data.primaryScore is int &&
+        data.timeMs is int &&
+        data.displayScore is string &&
+        data.displayScore.size() >= 1 &&
+        data.displayScore.size() <= 40 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time &&
+        isValidGameRecordScoreBounds(modeId, data.primaryScore, data.timeMs);
+    }
+
+    function beatsExistingGameRecord(modeId, nextData, prevData) {
+      return (
+        (modeId == 'memorama_solo' && nextData.timeMs < prevData.timeMs) ||
+        ((modeId == 'memorama_vspc_easy' || modeId == 'memorama_vspc_hard') && (
+          nextData.primaryScore > prevData.primaryScore ||
+          (nextData.primaryScore == prevData.primaryScore && nextData.timeMs < prevData.timeMs)
+        )) ||
+        (modeId == 'sixbysix_easy' && (
+          nextData.primaryScore > prevData.primaryScore ||
+          (nextData.primaryScore == 36 && prevData.primaryScore == 36 && nextData.timeMs < prevData.timeMs)
+        )) ||
+        ((modeId == 'wordhunt_repeated' || modeId == 'wordhunt_decoys') && nextData.primaryScore > prevData.primaryScore)
+      );
+    }
+
     match /comments/{commentId} {
       allow get: if isValidId(commentId);
       allow list: if request.query.limit != null && request.query.limit <= 100;
@@ -132,6 +187,21 @@ service cloud.firestore {
       allow list: if false;
       allow create, update: if isAdmin() && backupId == 'latest_posts_backup' && isValidBlogBackup(request.resource.data);
       allow delete: if false;
+    }
+
+    match /game_records/{modeId} {
+      allow get: if isValidId(modeId) && isValidGameModeId(modeId);
+      allow list: if false;
+      allow create: if isValidId(modeId) &&
+        isValidGameModeId(modeId) &&
+        isValidGameRecord(request.resource.data, modeId);
+      allow update: if isValidId(modeId) &&
+        isValidGameModeId(modeId) &&
+        isValidGameRecord(request.resource.data, modeId) &&
+        request.resource.data.modeId == resource.data.modeId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['playerName', 'primaryScore', 'timeMs', 'displayScore', 'updatedAt']) &&
+        (isAdmin() || beatsExistingGameRecord(modeId, request.resource.data, resource.data));
+      allow delete: if isAdmin() && isValidId(modeId) && isValidGameModeId(modeId);
     }
   }
 }

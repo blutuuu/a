@@ -1243,9 +1243,10 @@
         overflow-wrap: anywhere;
       }
       .close-blog-modal {
-        top: 6px;
+        top: 8px;
         right: 12px;
-        font-size: 1.8rem;
+        font-size: 2.35rem;
+        padding: 4px 6px;
       }
     }
 
@@ -1469,10 +1470,11 @@
 
     .close-blog-modal {
       position: absolute;
-      top: 14px;
-      right: 22px;
+      top: 10px;
+      right: 18px;
+      padding: 4px 8px;
       color: var(--white);
-      font-size: 2.1rem;
+      font-size: 2.65rem;
       line-height: 1;
       font-weight: bold;
       cursor: pointer;
@@ -1487,9 +1489,10 @@
 
     @media (max-width: 550px) {
       .close-blog-modal {
-        top: 10px;
-        right: 14px;
-        font-size: 1.85rem;
+        top: 8px;
+        right: 12px;
+        font-size: 2.35rem;
+        padding: 4px 6px;
       }
     }
 

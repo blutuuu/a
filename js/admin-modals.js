@@ -51,9 +51,48 @@ export function ensureInlineAdminPanelsMounted() {
   if (liveBody && !document.getElementById("inlineLiveAdmin")) {
     liveBody.prepend(createElFromHTML(`
       <div id="inlineLiveAdmin" class="inline-admin-panel" style="display: none; margin-bottom: 15px; margin-top: 5px; padding: 10px 14px;">
-        <div class="inline-admin-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; flex-wrap: wrap; gap: 8px;">
+        <div class="inline-admin-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; border-bottom: none; padding-bottom: 0; flex-wrap: wrap; gap: 8px;">
           <span>⚙️ Configuración Conciertos</span>
-          <button type="button" class="admin-btn" onclick="addLiveButtonAdmin()" style="background: var(--accent-blue); color: #fff; border: none; padding: 6px 14px; cursor: pointer; border-radius: 4px; font-weight: bold; font-family: 'Cormorant Garamond', serif; font-size: 0.95rem;">➕ Nuevo Botón</button>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="toggleLiveSectionVisibilityBtn" class="wysiwyg-tool-btn toggle-live-section-btn" onclick="toggleLiveSectionGlobalVisibility()" title="Mostrar u ocultar toda la sección Conciertos a visitantes" style="font-size: 0.78rem; padding: 4px 10px;">👁️‍🗨️ Visible</button>
+            <button type="button" class="admin-btn" onclick="addLiveButtonAdmin()" style="background: var(--accent-blue); color: #fff; border: none; padding: 6px 14px; cursor: pointer; border-radius: 4px; font-weight: bold; font-family: 'Cormorant Garamond', serif; font-size: 0.95rem;">➕ Nuevo Botón</button>
+          </div>
+        </div>
+      </div>
+    `));
+  }
+
+  const musicH2 = document.querySelector("#musicSection .collapsible-header h2");
+  if (musicH2 && !document.getElementById("musicSectionHiddenBadge")) {
+    musicH2.appendChild(document.createTextNode(" "));
+    musicH2.appendChild(createElFromHTML(`<span id="musicSectionHiddenBadge" class="section-hidden-badge" style="display: none; font-size: 0.75rem; vertical-align: middle; margin-left: 8px; color: #ff6b6b; border: 1px solid #ff6b6b; padding: 2px 6px; border-radius: 4px; background: rgba(255,107,107,0.15);">[Oculto]</span>`));
+  }
+
+  const musicBody = document.getElementById("musicSectionBody");
+  if (musicBody && !document.getElementById("inlineMusicAdmin")) {
+    musicBody.prepend(createElFromHTML(`
+      <div id="inlineMusicAdmin" class="inline-admin-panel" style="display: none; margin-bottom: 12px; margin-top: 4px; padding: 8px 14px; background: rgba(9, 11, 16, 0.65);">
+        <div class="inline-admin-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; border-bottom: none; padding-bottom: 0; gap: 10px; flex-wrap: wrap;">
+          <span style="font-size: 0.85rem; color: var(--text-muted); font-family: 'Cormorant Garamond', serif; font-style: italic;">Visibilidad de Música para visitantes.</span>
+          <button type="button" class="wysiwyg-tool-btn toggle-music-section-btn" onclick="toggleMusicSectionVisibility()" title="Mostrar u ocultar toda la sección de Música a visitantes" style="font-size: 0.78rem; padding: 4px 10px;">👁️‍🗨️ Visible</button>
+        </div>
+      </div>
+    `));
+  }
+
+  const contactH2 = document.querySelector("#contactSection .collapsible-header h2");
+  if (contactH2 && !document.getElementById("contactSectionHiddenBadge")) {
+    contactH2.appendChild(document.createTextNode(" "));
+    contactH2.appendChild(createElFromHTML(`<span id="contactSectionHiddenBadge" class="section-hidden-badge" style="display: none; font-size: 0.75rem; vertical-align: middle; margin-left: 8px; color: #ff6b6b; border: 1px solid #ff6b6b; padding: 2px 6px; border-radius: 4px; background: rgba(255,107,107,0.15);">[Oculto]</span>`));
+  }
+
+  const contactBody = document.getElementById("contactSectionBody");
+  if (contactBody && !document.getElementById("inlineContactAdmin")) {
+    contactBody.prepend(createElFromHTML(`
+      <div id="inlineContactAdmin" class="inline-admin-panel" style="display: none; margin-bottom: 6px; margin-top: 0; padding: 8px 14px; background: rgba(9, 11, 16, 0.65); width: 100%; box-sizing: border-box;">
+        <div class="inline-admin-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; border-bottom: none; padding-bottom: 0; gap: 10px; flex-wrap: wrap;">
+          <span style="font-size: 0.85rem; color: var(--text-muted); font-family: 'Cormorant Garamond', serif; font-style: italic;">Visibilidad de Redes y contacto para visitantes.</span>
+          <button type="button" class="wysiwyg-tool-btn toggle-contact-section-btn" onclick="toggleContactSectionVisibility()" title="Mostrar u ocultar toda la sección Redes y contacto a visitantes" style="font-size: 0.78rem; padding: 4px 10px;">👁️‍🗨️ Visible</button>
         </div>
       </div>
     `));
@@ -83,6 +122,12 @@ export function ensureInlineAdminPanelsMounted() {
     `));
   }
 
+  const galleryH2 = document.querySelector("#gallerySection .collapsible-header h2");
+  if (galleryH2 && !document.getElementById("gallerySectionHiddenBadge")) {
+    galleryH2.appendChild(document.createTextNode(" "));
+    galleryH2.appendChild(createElFromHTML(`<span id="gallerySectionHiddenBadge" class="section-hidden-badge" style="display: none; font-size: 0.75rem; vertical-align: middle; margin-left: 8px; color: #ff6b6b; border: 1px solid #ff6b6b; padding: 2px 6px; border-radius: 4px; background: rgba(255,107,107,0.15);">[Oculto]</span>`));
+  }
+
   const galleryBody = document.getElementById("gallerySectionBody");
   if (galleryBody && !document.getElementById("inlineGalleryAdmin")) {
     galleryBody.prepend(createElFromHTML(`
@@ -98,6 +143,7 @@ export function ensureInlineAdminPanelsMounted() {
             <button type="button" id="btnDeleteCurrentGallery" class="wysiwyg-tool-btn is-danger" onclick="deleteCurrentGallery()" title="Eliminar la galería activa" style="padding: 3px 8px; font-size: 0.76rem;">🗑️ Galería</button>
           </div>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="wysiwyg-tool-btn toggle-gallery-section-btn" onclick="toggleGallerySectionVisibility()" title="Mostrar u ocultar toda la sección de Galerías a visitantes" style="font-size: 0.78rem; padding: 4px 10px;">👁️‍🗨️ Visible</button>
             <label title="Si está activo, extrae una única vez el color de aura de cada foto al subirla; desmárcalo para subir sin aura propia" style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; color: var(--accent-light); cursor: pointer; padding: 4px 8px; border: 1px solid rgba(90, 116, 191, 0.35); border-radius: 5px; background: rgba(5, 5, 8, 0.55); user-select: none;">
               <input type="checkbox" id="inlineGalleryAutoAuraCheckbox" checked style="width: 14px; height: 14px; accent-color: var(--accent-blue); cursor: pointer; margin: 0;">
               <span>✨ Aura al subir</span>
@@ -113,15 +159,24 @@ export function ensureInlineAdminPanelsMounted() {
     `));
   }
 
+  const blogH2 = document.querySelector("#blogSection .collapsible-header h2");
+  if (blogH2 && !document.getElementById("blogSectionHiddenBadge")) {
+    blogH2.appendChild(document.createTextNode(" "));
+    blogH2.appendChild(createElFromHTML(`<span id="blogSectionHiddenBadge" class="section-hidden-badge" style="display: none; font-size: 0.75rem; vertical-align: middle; margin-left: 8px; color: #ff6b6b; border: 1px solid #ff6b6b; padding: 2px 6px; border-radius: 4px; background: rgba(255,107,107,0.15);">[Oculto]</span>`));
+  }
+
   const blogBody = document.getElementById("blogSectionBody");
   if (blogBody && !document.getElementById("inlineBlogAdmin")) {
     blogBody.prepend(createElFromHTML(`
       <div id="inlineBlogAdmin" class="inline-admin-panel" style="display: none; margin-bottom: 12px; margin-top: 4px; padding: 8px 14px; background: rgba(9, 11, 16, 0.65);">
-        <div class="inline-admin-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; gap: 10px; flex-wrap: wrap;">
+        <div class="inline-admin-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; border-bottom: none; padding-bottom: 0; gap: 10px; flex-wrap: wrap;">
           <span style="font-size: 0.85rem; color: var(--text-muted); font-family: 'Cormorant Garamond', serif; font-style: italic;">Edita textos directamente sobre las tarjetas o abre cualquier publicación para editarla en vivo.</span>
-          <button type="button" class="read-more-btn" onclick="createNewBlogInModal()" title="Crear Nueva Publicación" style="padding: 5px 14px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 6px;">
-            ➕ Nueva Publicación
-          </button>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="wysiwyg-tool-btn toggle-blog-section-btn" onclick="toggleBlogSectionVisibility()" title="Mostrar u ocultar toda la sección de Pensamientos a visitantes" style="font-size: 0.78rem; padding: 4px 10px;">👁️‍🗨️ Visible</button>
+            <button type="button" class="read-more-btn" onclick="createNewBlogInModal()" title="Crear Nueva Publicación" style="padding: 5px 14px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 6px;">
+              ➕ Nueva Publicación
+            </button>
+          </div>
         </div>
       </div>
     `));
@@ -133,17 +188,14 @@ export function ensureInlineAdminPanelsMounted() {
     gamesH2.appendChild(document.createTextNode(" "));
     gamesH2.appendChild(createElFromHTML(`<span id="gamesSectionHiddenBadge" class="section-hidden-badge" style="display: none; font-size: 0.75rem; vertical-align: middle; margin-left: 8px; color: #ff6b6b; border: 1px solid #ff6b6b; padding: 2px 6px; border-radius: 4px; background: rgba(255,107,107,0.15);">[Oculto]</span>`));
   }
-  if (gamesHeader && !document.getElementById("headerQuickToggleGamesBtn")) {
-    gamesHeader.appendChild(createElFromHTML(`<button type="button" id="headerQuickToggleGamesBtn" class="wysiwyg-tool-btn toggle-games-section-btn" onclick="event.stopPropagation(); toggleGamesSectionVisibility();" title="Mostrar u ocultar la sección de Juegos a los visitantes" style="display: none; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 0.74rem; padding: 4px 9px; z-index: 4;">🙈 Ocultar</button>`));
-  }
 
   const gamesBody = document.getElementById("gamesSectionBody");
   if (gamesBody && !document.getElementById("inlineGamesAdmin")) {
     gamesBody.prepend(createElFromHTML(`
       <div id="inlineGamesAdmin" class="inline-admin-panel" style="display: none; margin-bottom: 10px; margin-top: 6px; padding: 10px 14px; background: rgba(9, 11, 16, 0.65);">
         <div class="inline-admin-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; border-bottom: none; padding-bottom: 0; gap: 10px; flex-wrap: wrap;">
-          <span style="font-size: 0.86rem; color: var(--text-muted); font-family: 'Cormorant Garamond', serif; font-style: italic;">Toca "¿Por qué?", "Memorama" o "6x6" para editar su blog, imágenes de parejas y colores de botones.</span>
-          <button type="button" class="wysiwyg-tool-btn toggle-games-section-btn" onclick="toggleGamesSectionVisibility()" title="Mostrar u ocultar toda la sección de Juegos a visitantes" style="font-size: 0.8rem; padding: 5px 12px;">🙈 Ocultar sección</button>
+          <span style="font-size: 0.86rem; color: var(--text-muted); font-family: 'Cormorant Garamond', serif; font-style: italic;">Toca "¿Por qué?", "Memorama", "6x6" o "Sopa" para editar su blog, imágenes y colores de botones.</span>
+          <button type="button" class="wysiwyg-tool-btn toggle-games-section-btn" onclick="toggleGamesSectionVisibility()" title="Mostrar u ocultar toda la sección de Juegos a visitantes" style="font-size: 0.78rem; padding: 4px 10px;">👁️‍🗨️ Visible</button>
         </div>
       </div>
     `));
@@ -161,10 +213,7 @@ export function ensureInlineAdminPanelsMounted() {
       <div id="inlineCommentsAdmin" class="inline-admin-panel" style="display: none; margin-bottom: 15px; margin-top: 5px; padding: 10px 14px;">
         <div class="inline-admin-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; flex-wrap: wrap; gap: 8px;">
           <span>⚙️ Configuración del Muro de visitas</span>
-          <label style="display: flex; align-items: center; gap: 6px; font-size: 0.88rem; cursor: pointer; color: var(--accent-light);">
-            <input type="checkbox" id="inlineBuzonVisibleCheckbox" onchange="toggleBuzonVisibility(this.checked)" checked style="cursor: pointer;">
-            <span>Mostrar sección a los visitantes</span>
-          </label>
+          <button type="button" class="wysiwyg-tool-btn toggle-buzon-section-btn" onclick="toggleBuzonVisibility(!(window.isBuzonSectionVisible !== false))" title="Mostrar u ocultar toda la sección Muro de visitas a visitantes" style="font-size: 0.78rem; padding: 4px 10px;">👁️‍🗨️ Visible</button>
         </div>
         <p style="font-size: 0.8rem; color: var(--text-muted); margin: 6px 0 0 0;">
           En modo edición puedes ocultar o mostrar mensajes individuales haciendo clic en el botón <strong>"🚫 Ocultar"</strong> de cada tarjeta.
@@ -192,12 +241,17 @@ export function unmountInlineAdminPanels() {
     "adminModeBanner",
     "liveSectionHiddenBadge",
     "inlineLiveAdmin",
+    "musicSectionHiddenBadge",
+    "inlineMusicAdmin",
+    "contactSectionHiddenBadge",
+    "inlineContactAdmin",
     "merchSectionHiddenBadge",
     "inlineMerchAdmin",
+    "gallerySectionHiddenBadge",
     "inlineGalleryAdmin",
+    "blogSectionHiddenBadge",
     "inlineBlogAdmin",
     "gamesSectionHiddenBadge",
-    "headerQuickToggleGamesBtn",
     "inlineGamesAdmin",
     "buzonSectionHiddenBadge",
     "inlineCommentsAdmin",
@@ -268,8 +322,8 @@ export function unmountAdminModals() {
               Las galerías se editan directamente sobre sus pestañas y carrusel en la página: renombra pestañas haciendo clic en ellas, cambia sus colores o sube fotos y videos en vivo.
             </p>
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button type="button" class="admin-btn" onclick="closeAdminModal(); const g = document.getElementById('gallerySection'); if(g){ g.classList.remove('is-collapsed'); g.scrollIntoView({behavior:'smooth'}); }" style="background: var(--accent-blue); color: #fff; padding: 6px 14px; font-size: 0.88rem;">👁️ Ir a la Galería</button>
-              <button type="button" class="admin-btn" onclick="closeAdminModal(); const g = document.getElementById('gallerySection'); if(g){ g.classList.remove('is-collapsed'); } createNewGalleryInline();" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 14px; font-size: 0.88rem;">➕ Nueva Pestaña de Galería</button>
+              <button type="button" class="admin-btn" onclick="closeAdminModal(); const g = document.getElementById('gallerySection'); if(g){ if(window.collapseOtherTombstoneSections) window.collapseOtherTombstoneSections('gallerySection'); g.classList.remove('is-collapsed'); g.scrollIntoView({behavior:'smooth'}); }" style="background: var(--accent-blue); color: #fff; padding: 6px 14px; font-size: 0.88rem;">👁️ Ir a la Galería</button>
+              <button type="button" class="admin-btn" onclick="closeAdminModal(); const g = document.getElementById('gallerySection'); if(g){ if(window.collapseOtherTombstoneSections) window.collapseOtherTombstoneSections('gallerySection'); g.classList.remove('is-collapsed'); } createNewGalleryInline();" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 14px; font-size: 0.88rem;">➕ Nueva Pestaña de Galería</button>
             </div>
           </div>
         </div>
@@ -317,7 +371,7 @@ export function unmountAdminModals() {
               Edita nombres, precios, etiquetas y categorías directamente sobre las tarjetas de Merch, o abre cualquier producto para gestionar su carrusel de fotos.
             </p>
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button type="button" class="admin-btn" onclick="closeAdminModal(); const m = document.getElementById('merchSection'); if(m){ m.classList.remove('is-collapsed'); m.scrollIntoView({behavior:'smooth'}); }" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 14px; font-size: 0.88rem;">🛍️ Ir a Merch</button>
+              <button type="button" class="admin-btn" onclick="closeAdminModal(); const m = document.getElementById('merchSection'); if(m){ if(window.collapseOtherTombstoneSections) window.collapseOtherTombstoneSections('merchSection'); m.classList.remove('is-collapsed'); m.scrollIntoView({behavior:'smooth'}); }" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 14px; font-size: 0.88rem;">🛍️ Ir a Merch</button>
               <button type="button" class="admin-btn" onclick="closeAdminModal(); createNewMerchInModal()" style="background: var(--accent-blue); color: #fff; padding: 6px 14px; font-size: 0.88rem; font-weight: bold;">➕ Nuevo Producto</button>
               <button type="button" class="admin-btn" onclick="closeAdminModal(); openCartConfigModal()" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 14px; font-size: 0.88rem;">🛒 Configurar Canales</button>
             </div>
@@ -331,12 +385,13 @@ export function unmountAdminModals() {
         <div class="admin-section-content">
           <div style="border: 1px solid var(--border-color); background: rgba(5, 5, 8, 0.45); padding: 16px;">
             <p style="font-size: 0.92rem; color: var(--accent-light); margin: 0 0 12px 0; line-height: 1.4;">
-              Edita directamente los blogs de "¿Por qué?", "Memorama" (incluyendo sus 10 imágenes de parejas y colores de botones) y "6x6", u oculta la sección para visitantes.
+              Edita directamente los blogs de "¿Por qué?", "Memorama" (incluyendo sus 10 imágenes de parejas y colores de botones), "6x6" y "Sopa", u oculta la sección para visitantes.
             </p>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <button type="button" class="admin-btn" onclick="closeAdminModal(); openGameBlogModal('why')" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 12px; font-size: 0.85rem;">✏️ Editar "¿Por qué?"</button>
               <button type="button" class="admin-btn" onclick="closeAdminModal(); openGameBlogModal('memorama')" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 12px; font-size: 0.85rem;">🃏 Editar Memorama</button>
               <button type="button" class="admin-btn" onclick="closeAdminModal(); openGameBlogModal('sixbysix')" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 12px; font-size: 0.85rem;">🔢 Editar 6x6</button>
+              <button type="button" class="admin-btn" onclick="closeAdminModal(); openGameBlogModal('wordhunt')" style="background: rgba(90,116,191,0.22); border: 1px solid var(--accent-blue); color: var(--accent-light); padding: 6px 12px; font-size: 0.85rem;">🔤 Editar Sopa</button>
               <button type="button" class="wysiwyg-tool-btn toggle-games-section-btn" onclick="toggleGamesSectionVisibility()" style="font-size: 0.85rem; padding: 6px 14px;">🙈 Ocultar sección</button>
             </div>
           </div>

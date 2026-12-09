@@ -43,7 +43,8 @@ import {
       orderBy,
       limit,
       serverTimestamp,
-      getDocFromServer
+      getDocFromServer,
+      runTransaction
     } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
     const firebaseConfig = {
@@ -522,12 +523,14 @@ import {
           commentsSection.style.display = 'block';
         } else if (!muchMoreRevealed && !isCurrentAdmin) {
           commentsSection.classList.add('more-hidden-section');
-          commentsSection.style.display = '';
+          commentsSection.style.display = window.isBuzonSectionVisible ? '' : 'none';
         } else {
           commentsSection.style.display = 'none';
         }
       }
-      if (typeof window.syncMuchMoreTriggerForVisitor === 'function') {
+      if (typeof window.syncMoreAndMuchMoreTriggersForVisitor === 'function') {
+        window.syncMoreAndMuchMoreTriggersForVisitor();
+      } else if (typeof window.syncMuchMoreTriggerForVisitor === 'function') {
         window.syncMuchMoreTriggerForVisitor();
       }
       if (typeof window.syncLastVisibleTombstoneSection === 'function') {
@@ -537,6 +540,11 @@ import {
       if (inlineBuzonCheck) inlineBuzonCheck.checked = window.isBuzonSectionVisible;
       const adminBuzonInput = document.getElementById('adminBuzonVisibleInput');
       if (adminBuzonInput) adminBuzonInput.checked = window.isBuzonSectionVisible;
+      document.querySelectorAll('.toggle-buzon-section-btn').forEach(btn => {
+        if (typeof window.applySectionVisibilityBtnStyle === 'function') {
+          window.applySectionVisibilityBtnStyle(btn, window.isBuzonSectionVisible, 'Muro de visitas');
+        }
+      });
       const buzonBadge = document.getElementById('buzonSectionHiddenBadge');
       if (buzonBadge) {
         buzonBadge.style.display = (isCurrentAdmin && !window.isBuzonSectionVisible) ? 'inline-block' : 'none';
@@ -1429,7 +1437,7 @@ import {
       if (muroObj.gamesData && typeof muroObj.gamesData === 'object') {
         const gd = muroObj.gamesData;
         const gb = gd.blogs || {};
-        const bSig = ['why', 'memorama', 'sixbysix'].map(k => {
+        const bSig = ['why', 'memorama', 'sixbysix', 'wordhunt'].map(k => {
           const b = gb[k] || {};
           return `${fastHashStr(b.title)}:${b.dateIso || ''}:${fastHashStr(b.image)}:${fastHashStr(b.imageCaption)}:${b.imageFit || ''}:${b.imageAura || ''}:${fastHashStr(b.content)}:${b.backBtnColor || ''}`;
         }).join('|');
@@ -1439,9 +1447,11 @@ import {
         const mSig = `${mem.soloBtnColor || ''}:${mem.vsPcBtnColor || ''}:${mem.vsPcEasyBtnColor || ''}:${mem.vsPcHardBtnColor || ''}:${mem.retryBtnColor || ''}:${mem.backBtnColor || ''}:[${pairsSig}]:[${cropsSig}]`;
         const s6 = gd.sixBySix || {};
         const s6Sig = `${s6.easyBtnColor || ''}:${s6.hardBtnColor || ''}:${s6.retryBtnColor || ''}:${s6.finishBtnColor || ''}:${s6.backBtnColor || ''}`;
-        gamesSig = `${bSig}#${mSig}#${s6Sig}`;
+        const wh = gd.wordHunt || {};
+        const whSig = `${wh.repeatedBtnColor || wh.playBtnColor || ''}:${wh.decoysBtnColor || ''}:${wh.retryBtnColor || ''}:${wh.backBtnColor || ''}`;
+        gamesSig = `${bSig}#${mSig}#${s6Sig}#${whSig}`;
       }
-      const muroSig = `${muroObj.isVisible !== false ? '1' : '0'}:${muroObj.gamesVisible !== false ? '1' : '0'}:[${hiddenIds.join(',')}]:{${gamesSig}}`;
+      const muroSig = `${muroObj.isVisible !== false ? '1' : '0'}:${muroObj.gamesVisible !== false ? '1' : '0'}:${muroObj.musicVisible !== false ? '1' : '0'}:${muroObj.contactVisible !== false ? '1' : '0'}:${muroObj.galleryVisible !== false ? '1' : '0'}:${muroObj.blogVisible !== false ? '1' : '0'}:[${hiddenIds.join(',')}]:{${gamesSig}}`;
 
       return JSON.stringify({ postsSig, galSig, liveSig, merchSig, muroSig });
     }
@@ -1469,6 +1479,10 @@ import {
         muro: {
           isVisible: !!window.isBuzonSectionVisible,
           gamesVisible: window.isGamesSectionVisible !== false,
+          musicVisible: window.isMusicSectionVisible !== false,
+          contactVisible: window.isContactSectionVisible !== false,
+          galleryVisible: window.isGallerySectionVisible !== false,
+          blogVisible: window.isBlogSectionVisible !== false,
           hiddenCommentIds: Array.isArray(window.hiddenCommentIds) ? window.hiddenCommentIds : [],
           ...(activeGamesData ? { gamesData: activeGamesData } : {})
         }
@@ -1897,6 +1911,10 @@ import {
         muro: {
           isVisible: !!window.isBuzonSectionVisible,
           gamesVisible: window.isGamesSectionVisible !== false,
+          musicVisible: window.isMusicSectionVisible !== false,
+          contactVisible: window.isContactSectionVisible !== false,
+          galleryVisible: window.isGallerySectionVisible !== false,
+          blogVisible: window.isBlogSectionVisible !== false,
           hiddenCommentIds: Array.isArray(window.hiddenCommentIds) ? window.hiddenCommentIds : [],
           deletedPostIds: deletedIdsArray,
           gamesData: activeGamesData
@@ -2247,6 +2265,22 @@ import {
                   localStorage.setItem('blutu_games_visible', String(window.isGamesSectionVisible));
                 } catch (e) {}
               }
+              if (typeof buzonOrMuro.musicVisible === 'boolean') {
+                window.isMusicSectionVisible = buzonOrMuro.musicVisible;
+                try { localStorage.setItem('blutu_music_visible', String(window.isMusicSectionVisible)); } catch (e) {}
+              }
+              if (typeof buzonOrMuro.contactVisible === 'boolean') {
+                window.isContactSectionVisible = buzonOrMuro.contactVisible;
+                try { localStorage.setItem('blutu_contact_visible', String(window.isContactSectionVisible)); } catch (e) {}
+              }
+              if (typeof buzonOrMuro.galleryVisible === 'boolean') {
+                window.isGallerySectionVisible = buzonOrMuro.galleryVisible;
+                try { localStorage.setItem('blutu_gallery_visible', String(window.isGallerySectionVisible)); } catch (e) {}
+              }
+              if (typeof buzonOrMuro.blogVisible === 'boolean') {
+                window.isBlogSectionVisible = buzonOrMuro.blogVisible;
+                try { localStorage.setItem('blutu_blog_visible', String(window.isBlogSectionVisible)); } catch (e) {}
+              }
               if (Array.isArray(buzonOrMuro.hiddenCommentIds)) window.hiddenCommentIds = buzonOrMuro.hiddenCommentIds;
               if (buzonOrMuro.gamesData && typeof buzonOrMuro.gamesData === 'object') {
                 window.gamesData = (typeof window.normalizeGamesData === 'function')
@@ -2285,6 +2319,10 @@ import {
                 muro: {
                   isVisible: window.isBuzonSectionVisible,
                   gamesVisible: window.isGamesSectionVisible,
+                  musicVisible: window.isMusicSectionVisible,
+                  contactVisible: window.isContactSectionVisible,
+                  galleryVisible: window.isGallerySectionVisible,
+                  blogVisible: window.isBlogSectionVisible,
                   hiddenCommentIds: window.hiddenCommentIds,
                   deletedPostIds: Array.from(getDeletedPostIdsSet()).slice(0, 500),
                   gamesData: window.gamesData
@@ -2333,6 +2371,22 @@ import {
         markRemoteSiteDataHydrated();
       }
     }
+
+    window.__getBlutuFirestoreRecordsApi = () => (
+      db
+        ? {
+            db,
+            doc,
+            getDoc,
+            getDocFromServer,
+            setDoc,
+            runTransaction,
+            deleteDoc,
+            serverTimestamp,
+            ensureAdminSignedIn
+          }
+        : null
+    );
 
     setupSymbolPicker();
     setupCharCounter();
