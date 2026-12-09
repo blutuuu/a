@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="blutu-build-timestamp" content="1794300000000">
+  <meta name="blutu-build-timestamp" content="1794600000000">
 
   <!-- CONTROL DE CACHÉ ESTRICTO PARA NAVEGADORES INTEGRADOS (INSTAGRAM, FACEBOOK, WEBVIEW) -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate, max-age=0">
@@ -40,8 +40,11 @@
   <link rel="dns-prefetch" href="https://upload.wikimedia.org">
   <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
   <link rel="dns-prefetch" href="https://www.gstatic.com">
+  <link rel="dns-prefetch" href="https://firestore.googleapis.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin="">
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin="">
   <link rel="preconnect" href="https://yt3.googleusercontent.com">
   <link rel="preconnect" href="https://upload.wikimedia.org">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&amp;family=Cinzel+Decorative:wght@700&amp;family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&amp;family=MedievalSharp&amp;family=UnifrakturMaguntia&amp;display=swap" rel="stylesheet">
@@ -50,10 +53,10 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Hojas de estilo modulares de Blutu -->
-  <link rel="stylesheet" href="./styles/core.css?v=1794300000000">
-  <link rel="stylesheet" href="./styles/blog-comments.css?v=1794300000000">
-  <link rel="stylesheet" href="./styles/galleries-admin.css?v=1794300000000">
-  <link rel="stylesheet" href="./styles/merch-games.css?v=1794300000000" id="blutuMerchGamesStylesheet">
+  <link rel="stylesheet" href="./styles/core.css?v=1794600000000">
+  <link rel="stylesheet" href="./styles/blog-comments.css?v=1794600000000">
+  <link rel="stylesheet" href="./styles/galleries-admin.css?v=1794600000000">
+  <link rel="stylesheet" href="./styles/merch-games.css?v=1794600000000" id="blutuMerchGamesStylesheet">
 
   <!-- Datos estructurados Schema.org -->
   <script type="application/ld+json">
@@ -335,6 +338,104 @@
       </section>
 
     </div><!-- Fin masterTombstone -->
+    <script>
+      (function () {
+        try {
+          if (sessionStorage.getItem('blutu_admin_logged') === 'true') return;
+          var parsed = null;
+          var raw = localStorage.getItem('blutu_live_site_data');
+          if (raw) {
+            try { parsed = JSON.parse(raw); } catch (e) {}
+          }
+          var muro = (parsed && (parsed.muro || parsed.buzon)) || null;
+          var secVis = (parsed && parsed.sectionVisibility && typeof parsed.sectionVisibility === 'object') ? parsed.sectionVisibility : null;
+
+          function readBool(lsKey, muroProp, secProp, defaultVal) {
+            var val = defaultVal;
+            try {
+              var ls = localStorage.getItem(lsKey);
+              if (ls !== null) val = (ls === 'true');
+            } catch (e) {}
+            if (muro && typeof muro[muroProp] === 'boolean') val = muro[muroProp];
+            if (secVis && secProp && typeof secVis[secProp] === 'boolean') val = secVis[secProp];
+            return val;
+          }
+
+          var liveVis = (parsed && parsed.live && typeof parsed.live.isVisible === 'boolean') ? parsed.live.isVisible : false;
+          var liveBtns = (parsed && parsed.live && Array.isArray(parsed.live.buttons))
+            ? parsed.live.buttons.filter(function (b) { return b && b.visible !== false; })
+            : [];
+          var merchVis = (parsed && parsed.merch && typeof parsed.merch.isVisible === 'boolean') ? parsed.merch.isVisible : true;
+          var merchItems = (parsed && parsed.merch && Array.isArray(parsed.merch.items))
+            ? parsed.merch.items.filter(function (it) { return it && it.visible !== false; })
+            : null;
+
+          var vis = {
+            liveSection: liveVis && liveBtns.length > 0,
+            musicSection: readBool('blutu_music_visible', 'musicVisible', 'music', true),
+            contactSection: readBool('blutu_contact_visible', 'contactVisible', 'contact', true),
+            merchSection: merchVis && (merchItems ? merchItems.length > 0 : true),
+            gallerySection: readBool('blutu_gallery_visible', 'galleryVisible', 'gallery', true),
+            blogSection: readBool('blutu_blog_visible', 'blogVisible', 'blog', true),
+            gamesSection: readBool('blutu_games_visible', 'gamesVisible', null, true),
+            commentsSection: readBool('blutu_buzon_visible', 'isVisible', null, true)
+          };
+
+          ['liveSection', 'musicSection', 'contactSection', 'merchSection'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.style.display = vis[id] ? 'block' : 'none';
+          });
+
+          var topCount = ['liveSection', 'musicSection', 'contactSection', 'merchSection'].filter(function (id) { return vis[id]; }).length;
+          var lowerIds = ['gallerySection', 'blogSection', 'gamesSection', 'commentsSection'].filter(function (id) { return vis[id]; });
+          var useMoreFold = (topCount + lowerIds.length) > 4 && lowerIds.length >= 2;
+
+          var moreEl = document.getElementById('moreSection');
+          var muchMoreEl = document.getElementById('muchMoreSection');
+          if (moreEl) {
+            if (useMoreFold) {
+              moreEl.classList.remove('more-hidden-section', 'more-section-vanishing');
+              moreEl.style.display = '';
+            } else {
+              moreEl.classList.add('more-hidden-section');
+              moreEl.style.display = 'none';
+            }
+          }
+          if (muchMoreEl) {
+            muchMoreEl.classList.add('more-hidden-section');
+            muchMoreEl.style.display = 'none';
+          }
+
+          ['gallerySection', 'blogSection', 'gamesSection', 'commentsSection'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            if (!vis[id]) {
+              el.classList.add('more-hidden-section');
+              el.style.display = 'none';
+            } else if (!useMoreFold) {
+              el.classList.remove('more-hidden-section', 'more-section-vanishing');
+              el.style.display = 'block';
+            } else {
+              el.classList.add('more-hidden-section');
+              el.style.display = '';
+            }
+          });
+
+          var tombstone = document.getElementById('masterTombstone');
+          if (tombstone) {
+            var secs = tombstone.querySelectorAll('.tombstone-section');
+            var lastVis = null;
+            for (var i = 0; i < secs.length; i++) {
+              secs[i].classList.remove('is-last-visible-section');
+              if (!secs[i].classList.contains('more-hidden-section') && secs[i].style.display !== 'none') {
+                lastVis = secs[i];
+              }
+            }
+            if (lastVis) lastVis.classList.add('is-last-visible-section');
+          }
+        } catch (e) {}
+      })();
+    </script>
 
   </div><!-- Fin container -->
 
@@ -439,6 +540,6 @@
     <p><span id="adminTrigger" style="user-select: none;">© Blutu. 20XX</span></p>
   </footer>
 
-  <script type="module" src="./js/main.js?v=1794300000000"></script>
+  <script type="module" src="./js/main.js?v=1794600000000"></script>
 </body>
 </html>
