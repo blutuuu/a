@@ -7963,7 +7963,11 @@ try {
 
         if (!isLiveSectionVisible || activeButtons.length === 0) {
           liveSec.style.display = 'none';
-          if (typeof syncLastVisibleTombstoneSection === 'function') syncLastVisibleTombstoneSection();
+          if (typeof syncMoreAndMuchMoreTriggersForVisitor === 'function') {
+            syncMoreAndMuchMoreTriggersForVisitor();
+          } else if (typeof syncLastVisibleTombstoneSection === 'function') {
+            syncLastVisibleTombstoneSection();
+          }
           return;
         }
 
@@ -8006,6 +8010,9 @@ try {
 
         if (controls) {
           controls.style.display = totalPages > 1 ? 'flex' : 'none';
+        }
+        if (typeof syncMoreAndMuchMoreTriggersForVisitor === 'function') {
+          syncMoreAndMuchMoreTriggersForVisitor();
         }
       } else {
         // MODO EDICIÓN EN TIEMPO REAL
@@ -8666,7 +8673,11 @@ try {
       if (!isAdminMode) {
         if (!isMerchSectionVisible || activeItems.length === 0) {
           merchSec.style.display = 'none';
-          if (typeof syncLastVisibleTombstoneSection === 'function') syncLastVisibleTombstoneSection();
+          if (typeof syncMoreAndMuchMoreTriggersForVisitor === 'function') {
+            syncMoreAndMuchMoreTriggersForVisitor();
+          } else if (typeof syncLastVisibleTombstoneSection === 'function') {
+            syncLastVisibleTombstoneSection();
+          }
           return;
         }
       }
@@ -9010,6 +9021,9 @@ try {
       }
 
       initMerchSwipe();
+      if (!isAdminMode && typeof syncMoreAndMuchMoreTriggersForVisitor === 'function') {
+        syncMoreAndMuchMoreTriggersForVisitor();
+      }
     }
 
     let isMerchSwiping = false;
@@ -11173,33 +11187,16 @@ try {
         commentsFeedEl.innerHTML = savedCommentsHtml;
       }
 
-      if (!wasAdminMode && wasRevealedBeforeExport) {
-        hasRevealedMoreSections = true;
-        window.hasRevealedMoreSections = true;
-        const moreSection = document.getElementById("moreSection");
-        if (moreSection) moreSection.classList.add("more-hidden-section");
-        ["gallerySection", "blogSection", "muchMoreSection"].forEach((id) => {
-          const sec = document.getElementById(id);
-          if (!sec) return;
-          if (id === "gallerySection" && isGallerySectionVisible === false) return;
-          if (id === "blogSection" && isBlogSectionVisible === false) return;
-          if (id === "muchMoreSection" && isGamesSectionVisible === false && isBuzonSectionVisible === false) return;
-          sec.classList.remove("more-hidden-section");
-        });
-        if (wasMuchMoreRevealedBeforeExport) {
-          hasRevealedMuchMoreSections = true;
-          window.hasRevealedMuchMoreSections = true;
-          const muchMoreSection = document.getElementById("muchMoreSection");
-          if (muchMoreSection) muchMoreSection.classList.add("more-hidden-section");
-          ["gamesSection", "commentsSection"].forEach((id) => {
-            const sec = document.getElementById(id);
-            if (!sec) return;
-            if (id === "gamesSection" && isGamesSectionVisible === false) return;
-            if (id === "commentsSection" && isBuzonSectionVisible === false) return;
-            sec.classList.remove("more-hidden-section");
-          });
+      if (!wasAdminMode) {
+        hasRevealedMoreSections = Boolean(wasRevealedBeforeExport);
+        window.hasRevealedMoreSections = hasRevealedMoreSections;
+        hasRevealedMuchMoreSections = Boolean(wasMuchMoreRevealedBeforeExport);
+        window.hasRevealedMuchMoreSections = hasRevealedMuchMoreSections;
+        if (typeof syncMoreAndMuchMoreTriggersForVisitor === 'function') {
+          syncMoreAndMuchMoreTriggersForVisitor();
+        } else if (typeof syncLastVisibleTombstoneSection === 'function') {
+          syncLastVisibleTombstoneSection();
         }
-        if (typeof syncLastVisibleTombstoneSection === "function") syncLastVisibleTombstoneSection();
       }
 
       if (modalElement) {
@@ -12861,6 +12858,50 @@ try {
     }
     window.syncLastVisibleTombstoneSection = syncLastVisibleTombstoneSection;
 
+    function getVisitorVisibleSectionsState() {
+      const activeLiveButtons = Array.isArray(liveButtonsData) ? liveButtonsData.filter(b => b && b.visible !== false) : [];
+      const activeMerchItems = Array.isArray(merchItemsData) ? merchItemsData.filter(item => item && item.visible !== false) : [];
+
+      const isVisibleById = {
+        liveSection: isLiveSectionVisible !== false && activeLiveButtons.length > 0,
+        musicSection: isMusicSectionVisible !== false,
+        contactSection: isContactSectionVisible !== false,
+        merchSection: isMerchSectionVisible !== false && activeMerchItems.length > 0,
+        gallerySection: typeof isGallerySectionVisible === 'undefined' || isGallerySectionVisible !== false,
+        blogSection: typeof isBlogSectionVisible === 'undefined' || isBlogSectionVisible !== false,
+        gamesSection: typeof isGamesSectionVisible === 'undefined' || isGamesSectionVisible !== false,
+        commentsSection: typeof isBuzonSectionVisible === 'undefined' || isBuzonSectionVisible !== false
+      };
+
+      const topIds = ['liveSection', 'musicSection', 'contactSection', 'merchSection'].filter(id => isVisibleById[id]);
+      const lowerIds = ['gallerySection', 'blogSection', 'gamesSection', 'commentsSection'].filter(id => isVisibleById[id]);
+      const totalVisible = topIds.length + lowerIds.length;
+
+      // Adaptar los botones "Más" y "Mucho Más" cuando hay secciones ocultas:
+      // - Si quedan <= 4 secciones visibles o <= 1 sección abajo: mostrar todo directo sin botones extra.
+      // - Si hay 7+ secciones visibles y las 4 secciones de abajo activas: 2 pasos ("Más" y "Mucho Más").
+      // - En cualquier caso intermedio: usar solo "Más" para revelar todas las secciones inferiores restantes.
+      const useMoreFold = totalVisible > 4 && lowerIds.length >= 2;
+      const useMuchMoreFold = useMoreFold && totalVisible >= 7 && lowerIds.length >= 4;
+
+      const directLowerIds = useMoreFold ? [] : lowerIds;
+      const moreBatchIds = useMoreFold ? (useMuchMoreFold ? lowerIds.slice(0, 2) : lowerIds) : [];
+      const muchMoreBatchIds = useMuchMoreFold ? lowerIds.slice(2) : [];
+
+      return {
+        isVisibleById,
+        topIds,
+        lowerIds,
+        totalVisible,
+        useMoreFold,
+        useMuchMoreFold,
+        directLowerIds,
+        moreBatchIds,
+        muchMoreBatchIds
+      };
+    }
+    window.getVisitorVisibleSectionsState = getVisitorVisibleSectionsState;
+
     function resetMoreSectionsForVisitor() {
       clearMoreRevealTimers();
       clearPendingSectionOpenTimers();
@@ -12871,43 +12912,15 @@ try {
       hasRevealedMuchMoreSections = false;
       window.hasRevealedMuchMoreSections = false;
 
-      const hasAnyMoreChild =
-        (isGallerySectionVisible !== false) ||
-        (isBlogSectionVisible !== false) ||
-        (isGamesSectionVisible !== false) ||
-        (isBuzonSectionVisible !== false);
-
-      const moreSection = document.getElementById('moreSection');
-      if (moreSection) {
-        if (hasAnyMoreChild) {
-          moreSection.classList.remove('more-hidden-section', 'more-section-vanishing');
-          moreSection.classList.add('is-collapsed');
-          moreSection.style.display = '';
-        } else {
-          moreSection.classList.add('more-hidden-section');
-          moreSection.classList.remove('more-section-vanishing');
-          moreSection.style.display = 'none';
-        }
-      }
-
-      const hiddenBySectionId = {
-        gallerySection: isGallerySectionVisible === false,
-        blogSection: isBlogSectionVisible === false,
-        muchMoreSection: (isGamesSectionVisible === false) && (isBuzonSectionVisible === false),
-        gamesSection: isGamesSectionVisible === false,
-        commentsSection: isBuzonSectionVisible === false
-      };
-
-      ['gallerySection', 'blogSection', 'muchMoreSection', 'gamesSection', 'commentsSection'].forEach(id => {
+      ['moreSection', 'gallerySection', 'blogSection', 'muchMoreSection', 'gamesSection', 'commentsSection'].forEach(id => {
         const panel = document.getElementById(id);
         if (!panel) return;
-        panel.classList.add('is-collapsed', 'more-hidden-section');
+        panel.classList.add('is-collapsed');
         panel.classList.remove('more-sequential-reveal', 'more-section-vanishing');
-        panel.style.display = hiddenBySectionId[id] ? 'none' : '';
         delete panel.dataset.animatingCollapse;
       });
 
-      syncLastVisibleTombstoneSection();
+      syncMoreAndMuchMoreTriggersForVisitor();
     }
     window.resetMoreSectionsForVisitor = resetMoreSectionsForVisitor;
 
@@ -12921,6 +12934,7 @@ try {
         if (triggerEl) {
           triggerEl.classList.add('more-hidden-section');
           triggerEl.classList.remove('more-section-vanishing');
+          triggerEl.style.display = 'none';
         }
       });
 
@@ -12942,6 +12956,14 @@ try {
       }
       if (isRevealingMoreSections || hasRevealedMoreSections) return;
 
+      const state = getVisitorVisibleSectionsState();
+      if (!state.useMoreFold) {
+        hasRevealedMoreSections = true;
+        window.hasRevealedMoreSections = true;
+        syncMoreAndMuchMoreTriggersForVisitor();
+        return;
+      }
+
       const moreSection = document.getElementById('moreSection');
       isRevealingMoreSections = true;
       clearMoreRevealTimers();
@@ -12958,23 +12980,20 @@ try {
         if (moreSection) {
           moreSection.classList.add('more-hidden-section');
           moreSection.classList.remove('more-section-vanishing', 'is-last-visible-section');
+          moreSection.style.display = 'none';
         }
         hasRevealedMoreSections = true;
         window.hasRevealedMoreSections = true;
         isRevealingMoreSections = false;
 
-        const targetIds = [];
-        if (typeof isGallerySectionVisible === 'undefined' || isGallerySectionVisible !== false) {
-          targetIds.push('gallerySection');
-        }
-        if (typeof isBlogSectionVisible === 'undefined' || isBlogSectionVisible !== false) {
-          targetIds.push('blogSection');
-        }
-        const hasAnyMuchMoreVisible = (typeof isGamesSectionVisible === 'undefined' || isGamesSectionVisible !== false) ||
-          (typeof isBuzonSectionVisible === 'undefined' || isBuzonSectionVisible !== false);
-        if (hasAnyMuchMoreVisible) {
+        const targetIds = [...state.moreBatchIds];
+        if (state.useMuchMoreFold && !hasRevealedMuchMoreSections && state.muchMoreBatchIds.length > 0) {
           targetIds.push('muchMoreSection');
+        } else if (!state.useMuchMoreFold) {
+          hasRevealedMuchMoreSections = true;
+          window.hasRevealedMuchMoreSections = true;
         }
+
         const stepDelayMs = 280;
         targetIds.forEach((id, idx) => {
           const stepTimer = setTimeout(() => {
@@ -12982,7 +13001,7 @@ try {
             if (!panel) return;
             panel.classList.add('is-collapsed');
             panel.classList.remove('more-hidden-section', 'more-section-vanishing');
-            panel.style.display = '';
+            panel.style.display = (id === 'muchMoreSection') ? '' : 'block';
             panel.classList.remove('more-sequential-reveal');
             void panel.offsetWidth;
             panel.classList.add('more-sequential-reveal');
@@ -13008,6 +13027,14 @@ try {
       }
       if (isRevealingMuchMoreSections || hasRevealedMuchMoreSections) return;
 
+      const state = getVisitorVisibleSectionsState();
+      if (!state.useMuchMoreFold) {
+        hasRevealedMuchMoreSections = true;
+        window.hasRevealedMuchMoreSections = true;
+        syncMoreAndMuchMoreTriggersForVisitor();
+        return;
+      }
+
       const muchMoreSection = document.getElementById('muchMoreSection');
       isRevealingMuchMoreSections = true;
       clearMoreRevealTimers();
@@ -13024,31 +13051,21 @@ try {
         if (muchMoreSection) {
           muchMoreSection.classList.add('more-hidden-section');
           muchMoreSection.classList.remove('more-section-vanishing', 'is-last-visible-section');
+          muchMoreSection.style.display = 'none';
         }
         hasRevealedMuchMoreSections = true;
         window.hasRevealedMuchMoreSections = true;
         isRevealingMuchMoreSections = false;
 
-        const targetIds = [];
-        if (typeof isGamesSectionVisible === 'undefined' || isGamesSectionVisible !== false) {
-          targetIds.push('gamesSection');
-        }
-        if (typeof isBuzonSectionVisible === 'undefined' || isBuzonSectionVisible !== false) {
-          targetIds.push('commentsSection');
-        }
-
+        const targetIds = [...state.muchMoreBatchIds];
         const stepDelayMs = 280;
         targetIds.forEach((id, idx) => {
           const stepTimer = setTimeout(() => {
             const panel = document.getElementById(id);
             if (!panel) return;
             panel.classList.add('is-collapsed');
-            panel.classList.remove('more-hidden-section');
-            if (id === 'commentsSection' || id === 'gamesSection') {
-              panel.style.display = 'block';
-            } else {
-              panel.style.display = '';
-            }
+            panel.classList.remove('more-hidden-section', 'more-section-vanishing');
+            panel.style.display = 'block';
             panel.classList.remove('more-sequential-reveal');
             void panel.offsetWidth;
             panel.classList.add('more-sequential-reveal');
@@ -13068,36 +13085,87 @@ try {
     window.revealMuchMoreSections = revealMuchMoreSections;
 
     function syncMuchMoreTriggerForVisitor() {
-      if (isAdminMode) return;
-      if (!hasRevealedMoreSections || hasRevealedMuchMoreSections) return;
-      const muchMoreEl = document.getElementById('muchMoreSection');
-      if (!muchMoreEl) return;
-      const hasAnyChild = (isGamesSectionVisible !== false) || (isBuzonSectionVisible !== false);
-      if (hasAnyChild) {
-        muchMoreEl.classList.remove('more-hidden-section');
-        muchMoreEl.style.display = '';
-      } else {
-        muchMoreEl.classList.add('more-hidden-section');
-        muchMoreEl.style.display = 'none';
-      }
+      syncMoreAndMuchMoreTriggersForVisitor();
     }
     window.syncMuchMoreTriggerForVisitor = syncMuchMoreTriggerForVisitor;
 
     function syncMoreAndMuchMoreTriggersForVisitor() {
-      if (isAdminMode) return;
-      const hasAnyMuchMoreChild = (isGamesSectionVisible !== false) || (isBuzonSectionVisible !== false);
-      const hasAnyMoreChild = (isGallerySectionVisible !== false) || (isBlogSectionVisible !== false) || hasAnyMuchMoreChild;
+      if (isAdminMode || isRevealingMoreSections || isRevealingMuchMoreSections) return;
+
+      const state = getVisitorVisibleSectionsState();
       const moreEl = document.getElementById('moreSection');
-      if (moreEl && !hasRevealedMoreSections) {
-        if (hasAnyMoreChild) {
-          moreEl.classList.remove('more-hidden-section');
-          moreEl.style.display = '';
-        } else {
+      const muchMoreEl = document.getElementById('muchMoreSection');
+
+      if (!state.useMoreFold) {
+        if (moreEl) {
           moreEl.classList.add('more-hidden-section');
+          moreEl.classList.remove('more-section-vanishing');
           moreEl.style.display = 'none';
         }
+        if (muchMoreEl) {
+          muchMoreEl.classList.add('more-hidden-section');
+          muchMoreEl.classList.remove('more-section-vanishing');
+          muchMoreEl.style.display = 'none';
+        }
+      } else {
+        if (moreEl) {
+          if (!hasRevealedMoreSections) {
+            moreEl.classList.remove('more-hidden-section', 'more-section-vanishing');
+            moreEl.classList.add('is-collapsed');
+            moreEl.style.display = '';
+          } else {
+            moreEl.classList.add('more-hidden-section');
+            moreEl.classList.remove('more-section-vanishing');
+            moreEl.style.display = 'none';
+          }
+        }
+        if (muchMoreEl) {
+          if (state.useMuchMoreFold && hasRevealedMoreSections && !hasRevealedMuchMoreSections) {
+            muchMoreEl.classList.remove('more-hidden-section', 'more-section-vanishing');
+            muchMoreEl.classList.add('is-collapsed');
+            muchMoreEl.style.display = '';
+          } else {
+            muchMoreEl.classList.add('more-hidden-section');
+            muchMoreEl.classList.remove('more-section-vanishing');
+            muchMoreEl.style.display = 'none';
+          }
+        }
       }
-      syncMuchMoreTriggerForVisitor();
+
+      ['gallerySection', 'blogSection', 'gamesSection', 'commentsSection'].forEach(id => {
+        const panel = document.getElementById(id);
+        if (!panel) return;
+        if (!state.isVisibleById[id]) {
+          panel.classList.add('more-hidden-section');
+          panel.classList.remove('more-sequential-reveal', 'more-section-vanishing');
+          panel.style.display = 'none';
+          return;
+        }
+
+        let shouldBeRevealed = false;
+        if (!state.useMoreFold) {
+          shouldBeRevealed = true;
+        } else if (state.moreBatchIds.includes(id)) {
+          shouldBeRevealed = Boolean(hasRevealedMoreSections);
+        } else if (state.muchMoreBatchIds.includes(id)) {
+          shouldBeRevealed = state.useMuchMoreFold
+            ? Boolean(hasRevealedMoreSections && hasRevealedMuchMoreSections)
+            : Boolean(hasRevealedMoreSections);
+        }
+
+        if (shouldBeRevealed) {
+          panel.classList.remove('more-hidden-section', 'more-section-vanishing');
+          panel.style.display = 'block';
+        } else {
+          panel.classList.add('more-hidden-section');
+          panel.classList.remove('more-sequential-reveal', 'more-section-vanishing');
+          panel.style.display = '';
+        }
+      });
+
+      if (typeof syncLastVisibleTombstoneSection === 'function') {
+        syncLastVisibleTombstoneSection();
+      }
     }
     window.syncMoreAndMuchMoreTriggersForVisitor = syncMoreAndMuchMoreTriggersForVisitor;
 
@@ -13137,7 +13205,9 @@ try {
       if (sec) {
         sec.style.display = (isCurrentAdmin || isMusicSectionVisible) ? 'block' : 'none';
       }
-      if (typeof syncLastVisibleTombstoneSection === 'function') {
+      if (!isCurrentAdmin) {
+        syncMoreAndMuchMoreTriggersForVisitor();
+      } else if (typeof syncLastVisibleTombstoneSection === 'function') {
         syncLastVisibleTombstoneSection();
       }
     }
@@ -13164,7 +13234,9 @@ try {
       if (sec) {
         sec.style.display = (isCurrentAdmin || isContactSectionVisible) ? 'block' : 'none';
       }
-      if (typeof syncLastVisibleTombstoneSection === 'function') {
+      if (!isCurrentAdmin) {
+        syncMoreAndMuchMoreTriggersForVisitor();
+      } else if (typeof syncLastVisibleTombstoneSection === 'function') {
         syncLastVisibleTombstoneSection();
       }
     }
@@ -13188,24 +13260,13 @@ try {
         applySectionVisibilityBtnStyle(btn, isGallerySectionVisible, 'Galerías');
       });
       const sec = document.getElementById('gallerySection');
-      if (sec) {
-        if (isCurrentAdmin) {
-          sec.classList.remove('more-hidden-section');
-          sec.style.display = 'block';
-        } else if (hasRevealedMoreSections) {
-          if (isGallerySectionVisible) {
-            sec.classList.remove('more-hidden-section');
-            sec.style.display = 'block';
-          } else {
-            sec.style.display = 'none';
-          }
-        } else {
-          sec.classList.add('more-hidden-section');
-          sec.style.display = isGallerySectionVisible ? '' : 'none';
-        }
+      if (sec && isCurrentAdmin) {
+        sec.classList.remove('more-hidden-section');
+        sec.style.display = 'block';
       }
-      syncMoreAndMuchMoreTriggersForVisitor();
-      if (typeof syncLastVisibleTombstoneSection === 'function') {
+      if (!isCurrentAdmin) {
+        syncMoreAndMuchMoreTriggersForVisitor();
+      } else if (typeof syncLastVisibleTombstoneSection === 'function') {
         syncLastVisibleTombstoneSection();
       }
     }
@@ -13229,24 +13290,13 @@ try {
         applySectionVisibilityBtnStyle(btn, isBlogSectionVisible, 'Pensamientos');
       });
       const sec = document.getElementById('blogSection');
-      if (sec) {
-        if (isCurrentAdmin) {
-          sec.classList.remove('more-hidden-section');
-          sec.style.display = 'block';
-        } else if (hasRevealedMoreSections) {
-          if (isBlogSectionVisible) {
-            sec.classList.remove('more-hidden-section');
-            sec.style.display = 'block';
-          } else {
-            sec.style.display = 'none';
-          }
-        } else {
-          sec.classList.add('more-hidden-section');
-          sec.style.display = isBlogSectionVisible ? '' : 'none';
-        }
+      if (sec && isCurrentAdmin) {
+        sec.classList.remove('more-hidden-section');
+        sec.style.display = 'block';
       }
-      syncMoreAndMuchMoreTriggersForVisitor();
-      if (typeof syncLastVisibleTombstoneSection === 'function') {
+      if (!isCurrentAdmin) {
+        syncMoreAndMuchMoreTriggersForVisitor();
+      } else if (typeof syncLastVisibleTombstoneSection === 'function') {
         syncLastVisibleTombstoneSection();
       }
     }
@@ -13272,25 +13322,14 @@ try {
       });
 
       const gamesSection = document.getElementById('gamesSection');
-      if (gamesSection) {
-        if (isCurrentAdmin) {
-          gamesSection.classList.remove('more-hidden-section');
-          gamesSection.style.display = 'block';
-        } else if (hasRevealedMuchMoreSections) {
-          if (isGamesSectionVisible) {
-            gamesSection.classList.remove('more-hidden-section');
-            gamesSection.style.display = 'block';
-          } else {
-            gamesSection.style.display = 'none';
-          }
-        } else {
-          gamesSection.classList.add('more-hidden-section');
-          gamesSection.style.display = isGamesSectionVisible ? '' : 'none';
-        }
+      if (gamesSection && isCurrentAdmin) {
+        gamesSection.classList.remove('more-hidden-section');
+        gamesSection.style.display = 'block';
       }
 
-      syncMoreAndMuchMoreTriggersForVisitor();
-      if (typeof syncLastVisibleTombstoneSection === 'function') {
+      if (!isCurrentAdmin) {
+        syncMoreAndMuchMoreTriggersForVisitor();
+      } else if (typeof syncLastVisibleTombstoneSection === 'function') {
         syncLastVisibleTombstoneSection();
       }
     }
@@ -13736,6 +13775,7 @@ Object.assign(window, {
   toggleSectionCollapse,
   clearMoreRevealTimers,
   syncLastVisibleTombstoneSection,
+  getVisitorVisibleSectionsState,
   resetMoreSectionsForVisitor,
   showAllMoreSectionsForAdmin,
   revealMoreSections,

@@ -515,26 +515,33 @@ import {
       } catch (e) {}
 
       const isCurrentAdmin = (typeof window.isAdminMode !== 'undefined' && Boolean(window.isAdminMode));
-      const muchMoreRevealed = Boolean(window.hasRevealedMuchMoreSections);
       const commentsSection = document.getElementById('commentsSection');
-      if (commentsSection) {
-        if (isCurrentAdmin || (window.isBuzonSectionVisible && muchMoreRevealed)) {
+      if (isCurrentAdmin) {
+        if (commentsSection) {
           commentsSection.classList.remove('more-hidden-section');
           commentsSection.style.display = 'block';
-        } else if (!muchMoreRevealed && !isCurrentAdmin) {
-          commentsSection.classList.add('more-hidden-section');
-          commentsSection.style.display = window.isBuzonSectionVisible ? '' : 'none';
-        } else {
-          commentsSection.style.display = 'none';
         }
-      }
-      if (typeof window.syncMoreAndMuchMoreTriggersForVisitor === 'function') {
+        if (typeof window.syncLastVisibleTombstoneSection === 'function') {
+          window.syncLastVisibleTombstoneSection();
+        }
+      } else if (typeof window.syncMoreAndMuchMoreTriggersForVisitor === 'function') {
         window.syncMoreAndMuchMoreTriggersForVisitor();
-      } else if (typeof window.syncMuchMoreTriggerForVisitor === 'function') {
-        window.syncMuchMoreTriggerForVisitor();
-      }
-      if (typeof window.syncLastVisibleTombstoneSection === 'function') {
-        window.syncLastVisibleTombstoneSection();
+      } else {
+        const muchMoreRevealed = Boolean(window.hasRevealedMuchMoreSections);
+        if (commentsSection) {
+          if (window.isBuzonSectionVisible && muchMoreRevealed) {
+            commentsSection.classList.remove('more-hidden-section');
+            commentsSection.style.display = 'block';
+          } else if (!muchMoreRevealed) {
+            commentsSection.classList.add('more-hidden-section');
+            commentsSection.style.display = window.isBuzonSectionVisible ? '' : 'none';
+          } else {
+            commentsSection.style.display = 'none';
+          }
+        }
+        if (typeof window.syncLastVisibleTombstoneSection === 'function') {
+          window.syncLastVisibleTombstoneSection();
+        }
       }
       const inlineBuzonCheck = document.getElementById('inlineBuzonVisibleCheckbox');
       if (inlineBuzonCheck) inlineBuzonCheck.checked = window.isBuzonSectionVisible;
