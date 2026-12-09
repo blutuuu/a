@@ -389,7 +389,7 @@ import {
 
           const replyBadge = document.createElement('span');
           replyBadge.className = 'comment-reply-badge';
-          replyBadge.textContent = 'Oficial';
+          replyBadge.textContent = '· Oficial';
 
           replyAuthor.appendChild(replyLogo);
           replyAuthor.appendChild(replyName);

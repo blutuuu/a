@@ -60,15 +60,29 @@
       letter-spacing: 2px;
     }
 
+    .header-logo-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 110px;
+      margin: 15px auto 10px auto;
+      position: relative;
+      transform-origin: center center;
+    }
+
+    body.blutu-egg-active .header-logo-stage {
+      display: none;
+    }
+
     .header-logo {
       display: block;
-      width: 110px;
+      width: 100%;
       height: auto;
-      margin: 15px auto 10px auto;
+      margin: 0;
       object-fit: contain;
       cursor: pointer;
       filter: drop-shadow(0 0 12px rgba(140, 162, 230, 0.75)) drop-shadow(0 0 22px rgba(90, 116, 191, 0.55));
-      transition: transform 0.3s ease, opacity 0.3s ease;
+      transition: transform 0.3s ease, opacity 0.3s ease, filter 0.45s ease;
       user-select: none;
     }
 
@@ -77,6 +91,151 @@
     }
 
     .header-logo:active { transform: scale(0.95); }
+
+    /* SECUENCIA DE APERTURA (0s logo solo en negro -> 2s título -> 4s se acomodan en el header) */
+    .intro-backdrop {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 9000;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    html.blutu-intro-active .intro-backdrop {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.12s, visibility 0s linear;
+    }
+
+    html.blutu-intro-active.blutu-intro-stage-3 .intro-backdrop {
+      opacity: 0;
+    }
+
+    html.blutu-intro-active > body > header {
+      position: relative;
+      z-index: 9002;
+    }
+
+    html.blutu-intro-active > body > .container,
+    html.blutu-intro-active > body > footer,
+    html.blutu-intro-active #floatingCartBtn {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translate3d(0, 14px, 0);
+    }
+
+    html.blutu-intro-active.blutu-intro-stage-3 > body > .container,
+    html.blutu-intro-active.blutu-intro-stage-3 > body > footer,
+    html.blutu-intro-active.blutu-intro-stage-3 #floatingCartBtn {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      transform: translate3d(0, 0, 0);
+      transition:
+        opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+        transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
+    }
+
+    html.blutu-intro-active:not(.blutu-intro-positioned) header h1,
+    html.blutu-intro-active:not(.blutu-intro-positioned) .header-logo-stage {
+      opacity: 0;
+    }
+
+    html.blutu-intro-active.blutu-intro-measuring header h1,
+    html.blutu-intro-active.blutu-intro-measuring .header-logo-stage {
+      transition: none !important;
+      transform: none !important;
+    }
+
+    html.blutu-intro-active header h1 {
+      transform-origin: center center;
+      will-change: transform, opacity;
+    }
+
+    html.blutu-intro-active .header-logo-stage {
+      will-change: transform, opacity;
+    }
+
+    /* Etapa 1: Logo solo centrado con fondo negro y animación sutil en bucle */
+    html.blutu-intro-active.blutu-intro-stage-1 header h1 {
+      opacity: 0;
+      text-shadow: 0 0 18px rgba(140, 162, 230, 0.85), 0 0 34px rgba(90, 116, 191, 0.55);
+      transform: translate3d(var(--intro-h1-x, 0px), var(--intro-h1-y, 180px), 0) scale(var(--intro-h1-scale, 1.06));
+    }
+
+    html.blutu-intro-active.blutu-intro-stage-1.blutu-intro-positioned .header-logo-stage,
+    html.blutu-intro-active.blutu-intro-stage-2.blutu-intro-positioned .header-logo-stage {
+      opacity: 1;
+      transform: translate3d(var(--intro-logo-x, 0px), var(--intro-logo-y, 260px), 0) scale(var(--intro-logo-scale, 1.24));
+    }
+
+    html.blutu-intro-active.blutu-intro-stage-1.blutu-intro-positioned .header-logo-stage {
+      animation: blutuIntroStageReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Animación leve en bucle sincronizada (2 ciclos de 2s = 4s exactos; al terminar se detiene por completo) */
+    html.blutu-intro-active.blutu-intro-stage-1 .header-logo,
+    html.blutu-intro-active.blutu-intro-stage-2 .header-logo {
+      pointer-events: none;
+      animation: blutuIntroLogoLoop 2s ease-in-out 2 forwards;
+    }
+
+    /* Etapa 2 (a los 2s): El título aparece arriba con fade in leve sin mover ni alterar la animación del logo */
+    html.blutu-intro-active.blutu-intro-stage-2 header h1 {
+      opacity: 1;
+      text-shadow: 0 0 18px rgba(140, 162, 230, 0.85), 0 0 34px rgba(90, 116, 191, 0.55);
+      transform: translate3d(var(--intro-h1-x, 0px), var(--intro-h1-y, 180px), 0) scale(var(--intro-h1-scale, 1.06));
+      transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Etapa 3 (a los 4s): Ambos elementos se acomodan suavemente en el header y revelan la página */
+    html.blutu-intro-active.blutu-intro-stage-3 header h1 {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition:
+        transform 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.5s ease,
+        text-shadow 0.8s ease;
+    }
+
+    html.blutu-intro-active.blutu-intro-stage-3 .header-logo-stage {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+    }
+
+    html.blutu-intro-active.blutu-intro-stage-3 .header-logo {
+      animation: none;
+      transform: scale(1);
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 0.65s ease;
+    }
+
+    @keyframes blutuIntroStageReveal {
+      0% {
+        opacity: 0.12;
+      }
+      100% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes blutuIntroLogoLoop {
+      0%, 100% {
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: drop-shadow(0 0 12px rgba(140, 162, 230, 0.75)) drop-shadow(0 0 22px rgba(90, 116, 191, 0.55));
+      }
+      50% {
+        transform: translate3d(0, -5px, 0) scale(1.045);
+        filter: drop-shadow(0 0 22px rgba(175, 196, 255, 0.96)) drop-shadow(0 0 44px rgba(90, 116, 191, 0.82));
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .intro-backdrop {
+        display: none !important;
+      }
+    }
 
     .blutu-dino-stage {
       position: relative;

@@ -327,6 +327,9 @@ if (logoBtnEl) {
   logoBtnEl.addEventListener("pointerdown", preloadEasterEggModule, { passive: true });
   logoBtnEl.addEventListener("click", (ev) => {
     ev.preventDefault();
+    if (document.documentElement.classList.contains("blutu-intro-active")) {
+      return;
+    }
     if (easterEggModuleRef && typeof easterEggModuleRef.initBlutuDinoEasterEgg === "function") {
       easterEggModuleRef.initBlutuDinoEasterEgg();
       return;
@@ -4544,14 +4547,21 @@ try {
       lastGalleryViewportWidth = window.innerWidth;
       clearTimeout(galleryResizeDebounceTimer);
       galleryResizeDebounceTimer = setTimeout(() => {
-        createDots();
-        updateCarousel();
-        updateBlogTrackPosition();
+        const gallerySec = document.getElementById('gallerySection');
+        if (gallerySec && !gallerySec.classList.contains('is-collapsed')) {
+          createDots();
+          updateCarousel();
+        }
+        const blogSec = document.getElementById('blogSection');
+        if (blogSec && !blogSec.classList.contains('is-collapsed')) {
+          updateBlogTrackPosition();
+        }
         if (typeof getMerchItemsPerPage === 'function' && typeof lastRenderedMerchPerPage === 'number') {
+          const merchSec = document.getElementById('merchSection');
           const nextMerchPerPage = getMerchItemsPerPage();
           const activeEl = document.activeElement;
           const isEditingField = activeEl && activeEl.isContentEditable;
-          if (nextMerchPerPage !== lastRenderedMerchPerPage && !isEditingField && typeof renderMerchSection === 'function') {
+          if (merchSec && !merchSec.classList.contains('is-collapsed') && nextMerchPerPage !== lastRenderedMerchPerPage && !isEditingField && typeof renderMerchSection === 'function') {
             renderMerchSection();
           }
         }
@@ -8374,6 +8384,7 @@ try {
     }
 
     var merchCardSlideshowIntervals = [];
+    var pendingMerchSlideshowEntries = [];
     var lastRenderedMerchPerPage = null;
     let pendingMerchCacheTimer = null;
 
@@ -8382,6 +8393,37 @@ try {
         merchCardSlideshowIntervals.forEach(id => clearInterval(id));
       }
       merchCardSlideshowIntervals = [];
+    }
+
+    function startMerchCardSlideshowIfOpen() {
+      clearMerchCardIntervals();
+      if (isAdminMode || !Array.isArray(pendingMerchSlideshowEntries) || pendingMerchSlideshowEntries.length === 0) return;
+      const merchSecEl = document.getElementById('merchSection');
+      if (!merchSecEl || merchSecEl.classList.contains('is-collapsed') || merchSecEl.style.display === 'none') return;
+      const entries = pendingMerchSlideshowEntries;
+      const sharedIntervalId = setInterval(() => {
+        if (document.hidden || isAdminMode) return;
+        if (!merchSecEl.isConnected || merchSecEl.classList.contains('is-collapsed') || merchSecEl.style.display === 'none') {
+          clearMerchCardIntervals();
+          return;
+        }
+        for (let sIdx = 0; sIdx < entries.length; sIdx++) {
+          const entry = entries[sIdx];
+          if (!entry.imgEl.isConnected) continue;
+          entry.imgCurrentIdx = (entry.imgCurrentIdx + 1) % entry.cleanImages.length;
+          const nextSrc = entry.cleanImages[entry.imgCurrentIdx];
+          entry.imgEl.style.opacity = '0.3';
+          setTimeout(() => {
+            if (!entry.imgEl.isConnected) return;
+            entry.imgEl.src = nextSrc;
+            entry.imgEl.style.opacity = '1';
+          }, 150);
+          for (let dIdx = 0; dIdx < entry.dots.length; dIdx++) {
+            entry.dots[dIdx].classList.toggle('active', dIdx === entry.imgCurrentIdx);
+          }
+        }
+      }, 5000);
+      merchCardSlideshowIntervals.push(sharedIntervalId);
     }
 
     function getItemImages(item) {
@@ -8833,6 +8875,7 @@ try {
       container.innerHTML = '';
 
       if (filteredItems.length === 0) {
+        pendingMerchSlideshowEntries = [];
         if (isAdminMode) {
           container.innerHTML = `
             <div style="grid-column: 1/-1; text-align: center; padding: 28px 16px; border: 1px dashed rgba(90, 116, 191, 0.45); border-radius: 10px; background: rgba(5, 5, 8, 0.45);">
@@ -8987,29 +9030,8 @@ try {
           }
         });
 
-        if (merchSlideshowEntries.length > 0) {
-          const merchSecEl = document.getElementById('merchSection');
-          const sharedIntervalId = setInterval(() => {
-            if (document.hidden || isAdminMode) return;
-            if (!merchSecEl || merchSecEl.classList.contains('is-collapsed') || merchSecEl.style.display === 'none') return;
-            for (let sIdx = 0; sIdx < merchSlideshowEntries.length; sIdx++) {
-              const entry = merchSlideshowEntries[sIdx];
-              if (!entry.imgEl.isConnected) continue;
-              entry.imgCurrentIdx = (entry.imgCurrentIdx + 1) % entry.cleanImages.length;
-              const nextSrc = entry.cleanImages[entry.imgCurrentIdx];
-              entry.imgEl.style.opacity = '0.3';
-              setTimeout(() => {
-                if (!entry.imgEl.isConnected) return;
-                entry.imgEl.src = nextSrc;
-                entry.imgEl.style.opacity = '1';
-              }, 150);
-              for (let dIdx = 0; dIdx < entry.dots.length; dIdx++) {
-                entry.dots[dIdx].classList.toggle('active', dIdx === entry.imgCurrentIdx);
-              }
-            }
-          }, 5000);
-          merchCardSlideshowIntervals.push(sharedIntervalId);
-        }
+        pendingMerchSlideshowEntries = merchSlideshowEntries;
+        startMerchCardSlideshowIfOpen();
       }
 
       if (indicator) indicator.textContent = `${currentMerchPage + 1} / ${totalPages || 1}`;
@@ -12177,7 +12199,7 @@ try {
       };
 
       function spawnBat(x, y, isTouch = false, isTapStart = false) {
-        if (document.hidden || isAnyGameRunning()) return;
+        if (document.hidden || document.documentElement.classList.contains('blutu-intro-active') || isAnyGameRunning()) return;
         const now = performance.now();
         const isMobileScreen = isTouch || (window.innerWidth <= 768);
         const minInterval = isTouch ? 165 : 140;
@@ -12245,7 +12267,7 @@ try {
       }
 
       function queuePointer(x, y, isTouch = false, isTapStart = false) {
-        if (document.hidden || activeBatsCount >= MAX_ACTIVE_BATS || isAnyGameRunning()) return;
+        if (document.hidden || document.documentElement.classList.contains('blutu-intro-active') || activeBatsCount >= MAX_ACTIVE_BATS || isAnyGameRunning()) return;
         const now = performance.now();
         const minInterval = isTouch ? 165 : 140;
         if (now - lastBatTime < minInterval) return;
@@ -12594,6 +12616,9 @@ try {
 
     function collapseTombstoneSectionSmooth(sec, immediate = false) {
       if (!sec) return;
+      if (sec.id === 'merchSection' && typeof clearMerchCardIntervals === 'function') {
+        clearMerchCardIntervals();
+      }
       clearSectionTransition(sec);
       delete sec.dataset.animatingCollapse;
       if (sec.classList.contains('is-collapsed')) return;
@@ -12793,6 +12818,8 @@ try {
             const needsMerchRender = !mContainer || !mContainer.children.length || lastRenderedMerchPerPage !== getMerchItemsPerPage();
             if (needsMerchRender) {
               renderMerchSection();
+            } else if (typeof startMerchCardSlideshowIfOpen === 'function') {
+              startMerchCardSlideshowIfOpen();
             }
           }
           if (sectionId === 'gamesSection') {

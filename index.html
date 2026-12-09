@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="blutu-build-timestamp" content="1794600000000">
+  <meta name="blutu-build-timestamp" content="1794900000000">
 
   <!-- CONTROL DE CACHÉ ESTRICTO PARA NAVEGADORES INTEGRADOS (INSTAGRAM, FACEBOOK, WEBVIEW) -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate, max-age=0">
@@ -52,11 +52,24 @@
   <!-- FontAwesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
+  <!-- Precarga prioritaria del logo para apertura instantánea -->
+  <link rel="preload" as="image" href="blutu_logo.png">
+
+  <!-- Activación inmediata de secuencia de apertura antes del primer renderizado -->
+  <script>
+    (function () {
+      try {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        document.documentElement.classList.add('blutu-intro-active', 'blutu-intro-stage-1');
+      } catch (e) {}
+    })();
+  </script>
+
   <!-- Hojas de estilo modulares de Blutu -->
-  <link rel="stylesheet" href="./styles/core.css?v=1794600000000">
-  <link rel="stylesheet" href="./styles/blog-comments.css?v=1794600000000">
-  <link rel="stylesheet" href="./styles/galleries-admin.css?v=1794600000000">
-  <link rel="stylesheet" href="./styles/merch-games.css?v=1794600000000" id="blutuMerchGamesStylesheet">
+  <link rel="stylesheet" href="./styles/core.css?v=1794900000000">
+  <link rel="stylesheet" href="./styles/blog-comments.css?v=1794900000000">
+  <link rel="stylesheet" href="./styles/galleries-admin.css?v=1794900000000">
+  <link rel="stylesheet" href="./styles/merch-games.css?v=1794900000000" id="blutuMerchGamesStylesheet">
 
   <!-- Datos estructurados Schema.org -->
   <script type="application/ld+json">
@@ -103,11 +116,137 @@
   </script>
 </head>
 <body>
+  <div id="introBackdrop" class="intro-backdrop" aria-hidden="true"></div>
 
   <header>
     <h1>Blutu</h1>
-    <img src="blutu_logo.png" alt="Logo oficial de Blutu" class="header-logo" id="logoBtn" title="">
+    <div class="header-logo-stage" id="headerLogoStage">
+      <img src="blutu_logo.png" alt="Logo oficial de Blutu" class="header-logo" id="logoBtn" title="" fetchpriority="high" decoding="sync">
+    </div>
   </header>
+  <script>
+    (function () {
+      var docEl = document.documentElement;
+      if (!docEl.classList.contains('blutu-intro-active')) {
+        var bdInit = document.getElementById('introBackdrop');
+        if (bdInit && bdInit.parentNode) bdInit.parentNode.removeChild(bdInit);
+        return;
+      }
+
+      var headerEl = document.querySelector('body > header');
+      var h1El = headerEl ? headerEl.querySelector('h1') : null;
+      var stageEl = document.getElementById('headerLogoStage');
+      var backdropEl = document.getElementById('introBackdrop');
+      if (!headerEl || !h1El || !stageEl) {
+        docEl.classList.remove('blutu-intro-active', 'blutu-intro-stage-1', 'blutu-intro-stage-2', 'blutu-intro-stage-3', 'blutu-intro-positioned', 'blutu-intro-measuring');
+        if (backdropEl && backdropEl.parentNode) backdropEl.parentNode.removeChild(backdropEl);
+        return;
+      }
+
+      function computeIntroGeometry() {
+        docEl.classList.add('blutu-intro-measuring');
+        var h1Rect = h1El.getBoundingClientRect();
+        var logoRect = stageEl.getBoundingClientRect();
+        docEl.classList.remove('blutu-intro-measuring');
+
+        var vw = window.innerWidth || docEl.clientWidth || 360;
+        var vh = window.innerHeight || docEl.clientHeight || 640;
+        var isCompact = vw <= 550;
+
+        var h1RestCx = h1Rect.left + (h1Rect.width * 0.5);
+        var h1RestCy = h1Rect.top + (h1Rect.height * 0.5);
+        var logoRestCx = logoRect.left + (logoRect.width * 0.5);
+        var logoRestCy = logoRect.top + (logoRect.height * 0.5);
+
+        // El logo permanece fijo en la misma posición y escala durante las etapas 1 y 2
+        var logoScale = isCompact ? 1.16 : 1.24;
+        var h1Scale = isCompact ? 1.04 : 1.06;
+        var lockupGap = isCompact ? 16 : 22;
+        var h1ScaledH = h1Rect.height * h1Scale;
+        var logoScaledH = logoRect.height * logoScale;
+        var minCenterForHeadroom = 20 + h1ScaledH + lockupGap + (logoScaledH * 0.5);
+        var logoTargetCy = Math.max(vh * 0.51, minCenterForHeadroom);
+
+        var logoX = (vw * 0.5) - logoRestCx;
+        var logoY = logoTargetCy - logoRestCy;
+
+        var h1TargetCy = logoTargetCy - (logoScaledH * 0.5) - lockupGap - (h1ScaledH * 0.5);
+        var h1X = (vw * 0.5) - h1RestCx;
+        var h1Y = h1TargetCy - h1RestCy;
+
+        var rootStyle = docEl.style;
+        rootStyle.setProperty('--intro-logo-x', logoX.toFixed(2) + 'px');
+        rootStyle.setProperty('--intro-logo-y', logoY.toFixed(2) + 'px');
+        rootStyle.setProperty('--intro-logo-scale', String(logoScale));
+        rootStyle.setProperty('--intro-h1-x', h1X.toFixed(2) + 'px');
+        rootStyle.setProperty('--intro-h1-y', h1Y.toFixed(2) + 'px');
+        rootStyle.setProperty('--intro-h1-scale', String(h1Scale));
+      }
+
+      computeIntroGeometry();
+      docEl.classList.add('blutu-intro-positioned');
+
+      var introFinished = false;
+      var stage2Timer = null;
+      var stage3Timer = null;
+      var cleanupTimer = null;
+
+      var syncIfActive = function () {
+        if (introFinished || docEl.classList.contains('blutu-intro-stage-3')) return;
+        computeIntroGeometry();
+      };
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(syncIfActive).catch(function () {});
+      }
+      window.addEventListener('resize', syncIfActive, { passive: true });
+
+      function cleanupIntroCompletely() {
+        introFinished = true;
+        if (stage2Timer) { clearTimeout(stage2Timer); stage2Timer = null; }
+        if (stage3Timer) { clearTimeout(stage3Timer); stage3Timer = null; }
+        if (cleanupTimer) { clearTimeout(cleanupTimer); cleanupTimer = null; }
+        window.removeEventListener('resize', syncIfActive);
+        docEl.classList.remove(
+          'blutu-intro-active',
+          'blutu-intro-stage-1',
+          'blutu-intro-stage-2',
+          'blutu-intro-stage-3',
+          'blutu-intro-positioned',
+          'blutu-intro-measuring'
+        );
+        [
+          '--intro-logo-x',
+          '--intro-logo-y',
+          '--intro-logo-scale',
+          '--intro-h1-x',
+          '--intro-h1-y',
+          '--intro-h1-scale'
+        ].forEach(function (prop) {
+          docEl.style.removeProperty(prop);
+        });
+        if (backdropEl && backdropEl.parentNode) {
+          backdropEl.parentNode.removeChild(backdropEl);
+        }
+      }
+
+      stage2Timer = setTimeout(function () {
+        stage2Timer = null;
+        if (introFinished) return;
+        docEl.classList.remove('blutu-intro-stage-1');
+        docEl.classList.add('blutu-intro-stage-2');
+      }, 2000);
+
+      stage3Timer = setTimeout(function () {
+        stage3Timer = null;
+        if (introFinished) return;
+        docEl.classList.remove('blutu-intro-stage-2');
+        docEl.classList.add('blutu-intro-stage-3');
+
+        cleanupTimer = setTimeout(cleanupIntroCompletely, 1150);
+      }, 4000);
+    })();
+  </script>
 
   <div class="container">
 
@@ -540,6 +679,6 @@
     <p><span id="adminTrigger" style="user-select: none;">© Blutu. 20XX</span></p>
   </footer>
 
-  <script type="module" src="./js/main.js?v=1794600000000"></script>
+  <script type="module" src="./js/main.js?v=1794900000000"></script>
 </body>
 </html>
