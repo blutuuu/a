@@ -438,14 +438,7 @@
       }
     }
 
-    header p {
-      font-size: 1.75rem;
-      letter-spacing: 0px;
-      color: var(--accent-light);
-      margin-top: 18px;
-      line-height: 1;
-      text-shadow: 0 0 14px rgba(140, 162, 230, 0.6);
-    }
+
 
     .container {
       width: 100%;
